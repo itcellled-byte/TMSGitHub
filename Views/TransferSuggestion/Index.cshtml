@@ -1,0 +1,1782 @@
+@{
+    ViewData["Title"] = "Transfer Suggestion";
+}
+
+@Html.AntiForgeryToken()
+
+<style>
+    .chip-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        margin-bottom: 10px;
+    }
+
+        .chip-bar .chip-label {
+            font-size: 11px;
+            color: var(--ink-soft);
+            font-family: var(--mono);
+            text-transform: uppercase;
+            letter-spacing: .5px;
+            margin-right: 4px;
+        }
+
+    .chip-action {
+        padding: 5px 10px;
+        border: 1px solid var(--rule);
+        border-radius: 16px;
+        font-size: 11px;
+        cursor: pointer;
+        background: #fff;
+        color: var(--ink-soft);
+    }
+
+        .chip-action:hover {
+            border-color: var(--ochre);
+            color: var(--ochre);
+        }
+
+    .card.mahila {
+        background: #FDEBF3;
+        border-left-color: #D6669B;
+    }
+
+    .card.ph {
+        background: #EAF3FB;
+        border-left-color: #3E86C7;
+    }
+
+    .slot.mahila {
+        background: #FDEBF3 !important;
+    }
+
+    .slot.ph {
+        background: #EAF3FB !important;
+    }
+
+    .slot.staged {
+        border-style: solid !important;
+        border-color: #C97A1F !important;
+        background: #FCEFDC !important;
+    }
+
+    .slot.pending {
+        border-style: solid !important;
+        border-color: #C97A1F !important;
+        background: #FCEFDC !important;
+    }
+
+    .card .line2 {
+        color: var(--ink-soft);
+        font-size: 11px;
+        margin-top: 2px;
+    }
+
+    .card .badge-ineligible {
+        margin-top: 4px;
+        font-size: 10.5px;
+        color: var(--brick);
+        font-family: var(--mono);
+    }
+
+    .card.displaced {
+        background: #FFF6D9 !important;
+        border-left-color: #C9A227 !important;
+    }
+
+    .filter-details {
+        margin-bottom: 8px;
+        border: 1px solid var(--rule);
+        border-radius: 6px;
+        padding: 0 10px;
+    }
+
+        .filter-details summary {
+            cursor: pointer;
+            padding: 8px 2px;
+            font-size: 11px;
+            font-family: var(--mono);
+            text-transform: uppercase;
+            letter-spacing: .5px;
+            color: var(--ink-soft);
+        }
+
+        .filter-details[open] summary {
+            border-bottom: 1px solid var(--rule);
+            margin-bottom: 8px;
+        }
+
+        .filter-details .chip-bar {
+            margin-bottom: 8px;
+        }
+
+    /* Region -> District lock-step: a district chip that isn't part of any currently
+           selected region is shown but not clickable. */
+    .opt.disabled {
+        opacity: .35;
+        cursor: not-allowed;
+        pointer-events: none;
+    }
+
+    /* Compact wizard: label + controls share one line, tighter padding */
+    .wizard.compact .step {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 9px 16px;
+    }
+
+        .wizard.compact .step h4 {
+            margin: 0;
+            white-space: nowrap;
+        }
+
+    .wizard.compact .rule-row {
+        margin-bottom: 0;
+        white-space: nowrap;
+    }
+</style>
+
+
+<div class="page-head">
+    <h1>Transfer Suggestion Engine</h1>
+    <p>Pick class + duration and generate — District and Post Type below are display filters only and never re-trigger generation. Nothing is written to the real employee/post records until you click <strong>Commit to Database</strong>.</p>
+</div>
+
+<div class="wizard compact">
+    <div class="step">
+        <h4><span class="n">1</span>Class Type</h4>
+        <div class="opts" id="classOpts">
+            <div class="opt active" data-value="1">Class-1</div>
+            <div class="opt" data-value="2">Class-2</div>
+        </div>
+    </div>
+    <div class="step">
+        <h4><span class="n">2</span>Cadre</h4>
+        <select id="cadreSelect" class="filter-select">
+            <option value="">All Cadres</option>
+            @foreach (var c in (ViewBag.Cadres as List<Cadre> ?? new()))
+            {
+                <option value="@c.CadreId">@c.CadreName</option>
+            }
+        </select>
+    </div>
+    <div class="step">
+        <h4><span class="n">3</span>Eligibility Rules</h4>
+        <div class="rule-row">Min. years at post: <input class="num-input" id="minYears" type="number" value="5" min="0" /></div>
+        <div class="rule-row">
+            Application on file:
+            <div class="opts" id="appOpts">
+                <div class="opt active" data-value="0">Either</div>
+                <div class="opt" data-value="1">Yes</div>
+                <div class="opt" data-value="2">No</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:8px;">
+        <span class="chip-label" style="font-size:11px;color:var(--ink-soft);font-family:var(--mono);text-transform:uppercase;letter-spacing:.5px;">Session</span>
+        <select id="sessionSelector" class="filter-select"></select>
+        <button type="button" class="chip-action" id="newSessionBtn">+ New Session</button>
+        <button type="button" class="chip-action" id="deleteSessionBtn">Delete Session</button>
+    </div>
+    <div style="display:flex;gap:10px;">
+        <button class="btn btn-danger-ghost" id="clearAllBtn">Clear All</button>
+        <button class="btn btn-primary" id="generateBtn">Generate Suggestions</button>
+    </div>
+</div>
+
+<div class="board">
+    <div class="panel">
+        <div class="panel-head">Eligible Employees <span class="count" id="empCount">0 shown</span></div>
+        <div class="panel-body">
+            <details class="filter-details">
+                <summary>Region Filter</summary>
+                <div class="chip-bar" id="empRegionChipBar">
+                    <span class="chip-label">Region</span>
+                    <button type="button" class="chip-action" id="empRegionSelectAllBtn">Select All</button>
+                    <button type="button" class="chip-action" id="empRegionClearAllBtn">Clear All</button>
+                </div>
+            </details>
+            <details class="filter-details">
+                <summary>District Filter</summary>
+                <div class="chip-bar" id="empDistrictChipBar">
+                    <span class="chip-label">District</span>
+                    <button type="button" class="chip-action" id="empSelectAllBtn">Select All</button>
+                    <button type="button" class="chip-action" id="empClearAllBtn">Clear All</button>
+                </div>
+            </details>
+
+            <div id="empCardsWrap"></div>
+        </div>
+    </div>
+    <div class="panel">
+        <div class="panel-head">Available Posts <span class="count" id="postCount">0 shown</span></div>
+        <div class="panel-body">
+            <details class="filter-details">
+                <summary>Region Filter</summary>
+                <div class="chip-bar" id="postRegionChipBar">
+                    <span class="chip-label">Region</span>
+                    <button type="button" class="chip-action" id="postRegionSelectAllBtn">Select All</button>
+                    <button type="button" class="chip-action" id="postRegionClearAllBtn">Clear All</button>
+                </div>
+            </details>
+            <details class="filter-details">
+                <summary>District Filter</summary>
+                <div class="chip-bar" id="postDistrictChipBar">
+                    <span class="chip-label">District</span>
+                    <button type="button" class="chip-action" id="postSelectAllBtn">Select All</button>
+                    <button type="button" class="chip-action" id="postClearAllBtn">Clear All</button>
+                </div>
+            </details>
+
+            <div class="chip-bar" id="postTypeChipBar">
+                <span class="chip-label">Post Type</span>
+                <div class="opt" data-value="vacant">Vacant</div>
+                <div class="opt" data-value="filled">Filled</div>
+            </div>
+            <div class="chip-bar" id="postYearsFilterBar">
+                <span class="chip-label">Years at Post &ge;</span>
+                <input type="number" id="postMinYearsFilter" min="0" style="width:70px;padding:5px 8px;border:1px solid var(--rule);border-radius:4px;" placeholder="Any" />
+                <button type="button" class="chip-action" id="postYearsFilterClearBtn">Clear</button>
+            </div>
+            <div id="postSlotsWrap"></div>
+        </div>
+    </div>
+</div>
+
+<div class="page-head" style="margin-top:24px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;">
+    <div>
+        <h1 style="font-size:17px;">Session Transfer Mappings <span id="draftDirtyBadge" class="stamp dep" style="display:none;margin-left:8px;">Unsaved changes</span></h1>
+        <p>Drafted only — nothing here has changed the real database yet. Save the session to resume later, remove a row, or clear all, freely.</p>
+    </div>
+
+
+
+    <div style="display:flex;gap:10px;align-items:center;">
+
+        <button type="button" class="icon-btn" id="exportExcelBtn" title="Download Excel">
+            <i class="fas fa-file-excel" style="color:#217346;font-size:18px;"></i>
+        </button>
+
+        @*   <button type="button" class="icon-btn" id="exportPdfBtn" title="Download PDF">
+            <i class="fas fa-file-pdf" style="color:#D32F2F;font-size:18px;"></i>
+        </button> *@
+
+        <button class="btn btn-ghost" id="saveDraftBtn">Save Session</button>
+        <button class="btn btn-danger-ghost" id="commitDraftBtn">Commit to Database</button>
+
+    </div>
+
+</div>
+<div class="table-wrap">
+    <table>
+        <thead>
+            <tr><th>S.No</th><th>Employee</th><th>Current Post</th><th>Type</th><th>Assigned To</th><th>Displaced</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="mappingTbody"></tbody>
+    </table>
+    <div id="mappingEmptyState"></div>
+</div>
+
+<!-- ============ DISPLACEMENT CONFIRMATION ============ -->
+<div class="overlay" id="displaceOverlay">
+    <div class="modal confirm-box">
+        <div class="warn-stamp">!</div>
+        <h3>Reassign this post?</h3>
+        <p id="displaceMsg">This post is currently filled. Assigning the new officer will unpost the current holder.</p>
+        <div class="confirm-actions">
+            <button class="btn btn-ghost" type="button" onclick="closeDisplaceConfirm()">Cancel</button>
+            <button class="btn btn-danger-ghost" type="button" id="displaceConfirmBtn">Reassign anyway</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============ NATIVE DISTRICT/TALUKA MATCH WARNING ============ -->
+<div class="overlay" id="nativeMatchOverlay">
+    <div class="modal confirm-box">
+        <div class="warn-stamp">!</div>
+        <h3>Native location match</h3>
+        <p id="nativeMatchMsg"></p>
+        <div class="confirm-actions">
+            <button class="btn btn-ghost" type="button" onclick="closeNativeMatchConfirm()">Cancel</button>
+            <button class="btn btn-danger-ghost" type="button" id="nativeMatchConfirmBtn">Proceed anyway</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============ TRANSFER vs ADDITIONAL CHARGE CHOICE (vacant posts only) ============ -->
+<div class="overlay" id="moveTypeOverlay">
+    <div class="modal confirm-box">
+        <h3>How should this move be staged?</h3>
+        <p id="moveTypeMsg"></p>
+        <div class="confirm-actions" style="flex-wrap:wrap;">
+            <button class="btn btn-ghost" type="button" onclick="closeMoveTypeChoice()">Cancel</button>
+            <button class="btn btn-ghost" type="button" id="additionalChargeBtn">Give Additional Charge</button>
+            <button class="btn btn-primary" type="button" id="transferChoiceBtn">Transfer</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============ COMMIT TO DATABASE CONFIRMATION ============ -->
+<div class="overlay" id="commitOverlay">
+    <div class="modal confirm-box">
+        <div class="warn-stamp">!</div>
+        <h3>Write these transfers to the database?</h3>
+        <p id="commitMsg">This applies your <strong>saved</strong> draft to the real Employee and Post records and cannot be undone from this screen. This is a permanent, real change.</p>
+        <div class="confirm-actions">
+            <button class="btn btn-ghost" type="button" onclick="closeCommitConfirm()">Cancel</button>
+            <button class="btn btn-danger-ghost" type="button" id="commitConfirmBtn">Yes, commit to database</button>
+        </div>
+    </div>
+</div>
+
+<div class="overlay" id="employeeDetailOverlay">
+    <div class="modal-dialog modal-xl"
+         style="max-width:1400px; width:35%;">
+
+        <h3>Employee Details</h3>
+
+        <div id="employeeDetailBody"></div>
+
+        <div style="text-align:right;margin-top:20px;">
+            <button class="btn btn-primary"
+                    onclick="closeEmployeeDetails()">
+                Close
+            </button>
+        </div>
+
+    </div>
+</div>
+@section Scripts {
+    <script>
+        function bindOpts(containerId){
+            document.getElementById(containerId).querySelectorAll('.opt').forEach(o=>{
+                o.addEventListener('click', ()=>{
+                    document.querySelectorAll(`#${containerId} .opt`).forEach(x=>x.classList.remove('active'));
+                    o.classList.add('active');
+                });
+            });
+        }
+        bindOpts('classOpts'); bindOpts('appOpts');
+        function getActive(id){ return document.querySelector(`#${id} .opt.active`).dataset.value; }
+        function antiForgeryToken(){ return document.querySelector('input[name="__RequestVerificationToken"]')?.value; }
+
+        // ============================================================================
+        // IMPORTANT: sessionMappings is a DRAFT ONLY. Adding to it (via drag-and-drop)
+        // never writes to the Employee/Post tables. It is only persisted to the staging
+        // table (TransferDraftAllocations) when "Save Session" is clicked, and it is only
+        // ever applied to the real tables when "Commit to Database" is clicked.
+        // ============================================================================
+        let sessionMappings = []; // { draftId, employeeId, employeeName, postId, postLabel, previousPostId, displacedEmployeeId, displacedEmployeeName, minimumYearsAtPost }
+        let draftDirty = false;
+        let lastMinYears = 5;
+
+        // Cache of the last real data fetched from the server.
+        let lastEligible = [], lastIneligible = [], lastPosts = [];
+
+        // Client-side-only display filters. District filters are keyed by districtId;
+        // empty set = no narrowing (show all). Never sent to the server, never re-triggers Generate.
+        let empDistrictFilter = new Set();
+        let postDistrictFilter = new Set();
+        let postTypeFilter = new Set(); // 'vacant' | 'filled'; empty = both
+        let empRegionFilter = new Set();
+        let postRegionFilter = new Set();
+        let postMinYearsAtPost = null; // null = no filter; only narrows FILLED posts, vacant always shown
+
+        // Multiple Session: which named session is currently loaded. Save/Load/Commit/Clear
+        // all operate against this name.
+        let currentSessionName = 'Default';
+
+        function setDraftDirty(isDirty){
+            draftDirty = isDirty;
+            document.getElementById('draftDirtyBadge').style.display = isDirty ? 'inline-block' : 'none';
+        }
+
+        async function loadSavedDraft(){
+            const res = await fetch('@Url.Action("GetDraft", "TransferSuggestion")' + '?sessionName=' + encodeURIComponent(currentSessionName));
+            if(!res.ok) return;
+            const rows = await res.json();
+            sessionMappings = (rows || []).map(r => ({
+                draftId: r.draftId, employeeId: r.employeeId, employeeName: r.employeeName,
+                postId: r.postId, postLabel: r.postLabel, previousPostId: r.previousPostId,
+                previousPostLabel: r.previousPostLabel,
+                displacedEmployeeId: r.displacedEmployeeId, displacedEmployeeName: r.displacedEmployeeName,
+                minimumYearsAtPost: r.minimumYearsAtPost,
+                nativeMatchWarning: r.nativeMatchWarning,
+                mappingType: r.mappingType || 1
+            }));
+            setDraftDirty(false);
+        }
+
+        // ---- Generation: ONLY Class + Cadre + Duration + Application rule. Nothing else. ----
+        async function generateSuggestions(){
+            lastMinYears = parseInt(document.getElementById('minYears').value) || 0;
+            const cadreVal = document.getElementById('cadreSelect').value;
+            const body = {
+                classType: parseInt(getActive('classOpts')),
+                cadreId: cadreVal ? parseInt(cadreVal) : null,
+                minimumYearsAtPost: lastMinYears,
+                applicationRequirement: parseInt(getActive('appOpts'))
+            };
+
+            const res = await fetch('@Url.Action("Suggest", "TransferSuggestion")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            const data = await res.json();
+            lastEligible = data.eligibleEmployees || [];
+            lastIneligible = data.ineligibleEmployees || [];
+            lastPosts = data.availablePosts || [];
+
+            // Filters are display-only and reset to "show all" on each fresh generation,
+            // since they're built from whatever districts/regions are actually present in the result.
+            empDistrictFilter = new Set();
+            postDistrictFilter = new Set();
+            postTypeFilter = new Set();
+            empRegionFilter = new Set();
+            postRegionFilter = new Set();
+            postMinYearsAtPost = null;
+            document.getElementById('postMinYearsFilter').value = '';
+            buildChipBars();
+            renderBoard();
+        }
+        document.getElementById('generateBtn').addEventListener('click', generateSuggestions);
+
+        // ---- Build the district + region chip bars, the post-type chip bar, and the
+        // post years-at-post filter, from whatever data came back ----
+        function buildChipBars(){
+            const empDistricts = uniqueById([...lastEligible, ...lastIneligible], e => e.currentDistrictId, e => e.currentDistrict, e => e.regionId);
+            const postDistricts = uniqueById(lastPosts, p => p.districtId, p => p.district, p => p.regionId);
+            const empRegions = uniqueById([...lastEligible, ...lastIneligible], e => e.regionId, e => e.region);
+            const postRegions = uniqueById(lastPosts, p => p.regionId, p => p.region);
+
+            renderDistrictChipBar('empDistrictChipBar', empDistricts, empDistrictFilter, renderBoard, 'emp', 'District');
+            renderDistrictChipBar('postDistrictChipBar', postDistricts, postDistrictFilter, renderBoard, 'post', 'District');
+            renderDistrictChipBar('empRegionChipBar', empRegions, empRegionFilter, ()=>{ syncDistrictsToRegions('emp'); renderBoard(); }, 'empRegion', 'Region');
+            renderDistrictChipBar('postRegionChipBar', postRegions, postRegionFilter, ()=>{ syncDistrictsToRegions('post'); renderBoard(); }, 'postRegion', 'Region');
+
+            // Post type chips are static — just rebind (they persist across generations).
+            document.querySelectorAll('#postTypeChipBar .opt').forEach(o=>{
+                o.classList.remove('active');
+                o.onclick = () => {
+                    o.classList.toggle('active');
+                    if(o.classList.contains('active')) postTypeFilter.add(o.dataset.value);
+                    else postTypeFilter.delete(o.dataset.value);
+                    renderBoard();
+                };
+            });
+
+            // Region -> District lock-step: apply whatever region selection is currently
+            // in effect (usually none right after a fresh Generate) to the freshly-built
+            // district chips.
+            syncDistrictsToRegions('emp');
+            syncDistrictsToRegions('post');
+        }
+
+        document.getElementById('postMinYearsFilter').addEventListener('input', function(){
+            const v = parseInt(this.value);
+            postMinYearsAtPost = isNaN(v) ? null : v;
+            renderBoard();
+        });
+        document.getElementById('postYearsFilterClearBtn').addEventListener('click', ()=>{
+            document.getElementById('postMinYearsFilter').value = '';
+            postMinYearsAtPost = null;
+            renderBoard();
+        });
+
+        // Rebuilds one district chip-bar's chips (keeping its Select All / Clear All buttons)
+        // and (re)wires those two buttons against the given filter set.
+        function renderDistrictChipBar(barId, districtList, filterSet, onChange, kind, label){
+            const bar = document.getElementById(barId);
+            bar.innerHTML = `<span class="chip-label">${label || 'District'}</span>` +
+                `<button type="button" class="chip-action" id="${kind}SelectAllBtn">Select All</button>` +
+                `<button type="button" class="chip-action" id="${kind}ClearAllBtn">Clear All</button>`;
+            districtList.forEach(d => bar.appendChild(makeChip(d.id, d.name, filterSet, onChange, d.regionId)));
+
+            document.getElementById(`${kind}SelectAllBtn`).addEventListener('click', ()=>{
+                // For a district bar under an active region restriction, "Select All" should
+                // only select the districts that are actually enabled right now — not the
+                // ones greyed out because their region isn't selected.
+                const ids = allowedDistrictIds(districtList, kind);
+                filterSet.clear();
+                ids.forEach(id => filterSet.add(id));
+                bar.querySelectorAll('.opt').forEach(o => {
+                    if(ids.includes(o._districtId)) o.classList.add('active');
+                    else o.classList.remove('active');
+                });
+                onChange();
+            });
+            document.getElementById(`${kind}ClearAllBtn`).addEventListener('click', ()=>{
+                filterSet.clear();
+                bar.querySelectorAll('.opt').forEach(o => o.classList.remove('active'));
+                onChange();
+            });
+        }
+
+        // Which district ids are currently selectable for a given district-bar 'kind'
+        // ('emp' or 'post'), given that panel's region selection. Region bars ('empRegion',
+        // 'postRegion') and any bar with no active region filter simply allow everything.
+        function allowedDistrictIds(districtList, kind){
+            const regionSet = kind === 'emp' ? empRegionFilter : (kind === 'post' ? postRegionFilter : null);
+            if(!regionSet || regionSet.size === 0) return districtList.map(d => d.id);
+            return districtList.filter(d => regionSet.has(d.regionId)).map(d => d.id);
+        }
+
+        // Region -> District lock-step. Whenever the Region filter for a panel changes
+        // (chip click, Select All, or Clear All), re-derive that panel's District chips:
+        //   - no region selected              -> every district enabled, selections untouched
+        //   - one or more regions selected    -> only districts in those regions are enabled,
+        //                                        and they are auto-selected; everything else
+        //                                        is disabled (greyed out, not clickable) and
+        //                                        removed from the filter.
+        function syncDistrictsToRegions(kind){
+            const regionSet = kind === 'emp' ? empRegionFilter : postRegionFilter;
+            const districtSet = kind === 'emp' ? empDistrictFilter : postDistrictFilter;
+            const bar = document.getElementById(kind + 'DistrictChipBar');
+            if(!bar) return;
+            const chips = bar.querySelectorAll('.opt');
+
+            if(regionSet.size === 0){
+                chips.forEach(chip => chip.classList.remove('disabled'));
+                return;
+            }
+
+            districtSet.clear();
+            chips.forEach(chip => {
+                const allowed = regionSet.has(chip._regionId);
+                chip.classList.toggle('disabled', !allowed);
+                chip.classList.toggle('active', allowed);
+                if(allowed) districtSet.add(chip._districtId);
+            });
+        }
+
+        function uniqueById(items, idFn, nameFn, regionIdFn){
+            const map = new Map();
+            items.forEach(i => { if(idFn(i)) map.set(idFn(i), { name: nameFn(i), regionId: regionIdFn ? regionIdFn(i) : undefined }); });
+            return Array.from(map, ([id, v]) => ({ id, name: v.name, regionId: v.regionId })).sort((a,b)=>a.name.localeCompare(b.name));
+        }
+
+        function makeChip(id, name, filterSet, onChange, regionId){
+            const chip = document.createElement('div');
+            chip.className = 'opt';
+            chip.textContent = name;
+            chip._districtId = id;
+            chip._regionId = regionId;
+            chip.addEventListener('click', ()=>{
+                if(chip.classList.contains('disabled')) return;
+                chip.classList.toggle('active');
+                if(chip.classList.contains('active')) filterSet.add(id);
+                else filterSet.delete(id);
+                onChange();
+            });
+            return chip;
+        }
+
+        // Builds quick-lookup maps of what's already staged this session, so the board
+        // can be re-rendered instantly without asking the server.
+        function buildOverlay(){
+            const stagedByEmployee = new Map();
+            const stagedByPost = new Map();
+            sessionMappings.forEach(m => { stagedByEmployee.set(m.employeeId, m); stagedByPost.set(m.postId, m); });
+            return { stagedByEmployee, stagedByPost };
+        }
+
+        function renderBoard(){
+            const { stagedByEmployee, stagedByPost } = buildOverlay();
+            renderEmployees(lastEligible, lastIneligible, stagedByEmployee);
+            renderPosts(lastPosts, stagedByPost);
+        }
+
+        function renderEmployees(eligible, ineligible, stagedByEmployee){
+            const wrap = document.getElementById('empCardsWrap');
+            wrap.innerHTML = '';
+
+            // Only a pending TRANSFER removes someone from this pool (they're moving away).
+            // A pending Additional Charge leaves them here too — they keep their post and can
+            // take on more than one additional charge, or even be transferred separately.
+            const transferStagedIds = new Set(sessionMappings.filter(m => (m.mappingType || 1) === 1).map(m => m.employeeId));
+
+            // Anyone currently staged as a "displaced" employee must show up here regardless
+            // of the active district filter, so they can be picked straight back up.
+            const forceIncludeIds = new Set(sessionMappings.filter(m => m.displacedEmployeeId).map(m => m.displacedEmployeeId));
+
+            const all = [...eligible, ...ineligible].filter(e => {
+                if (transferStagedIds.has(e.employeeId)) return false; // shown in the mappings table instead
+                if (forceIncludeIds.has(e.employeeId)) return true;
+                if (empDistrictFilter.size > 0 && !empDistrictFilter.has(e.currentDistrictId)) return false;
+                if (empRegionFilter.size > 0 && !empRegionFilter.has(e.regionId)) return false;
+                return true;
+            });
+            document.getElementById('empCount').textContent = `${all.length} shown`;
+
+            if(all.length===0){ wrap.innerHTML = '<div class="empty-state" style="padding:24px;"><p>No employees match this scope.</p></div>'; return; }
+
+            all.forEach((e, idx)=>{
+                const isDisplaced = forceIncludeIds.has(e.employeeId);
+                const colorClass = isDisplaced ? 'displaced' : (e.currentPostIsMahilaITI ? 'mahila' : (e.currentPostIsPhITI ? 'ph' : ''));
+                const card = document.createElement('div');
+                card.className = 'card' + (e.isEligible ? '' : ' ineligible') + (colorClass ? ' ' + colorClass : '');
+                card.draggable = e.isEligible;
+                const appBadge = e.hasTransferApplication ? 'App: Yes' : 'App: No';
+                const displacedBadge = isDisplaced ? ' \u00b7 <span title="Displaced by a staged transfer this session \u2014 available for placement">\u26a0 Displaced, available</span>' : '';
+                const chargeCount = sessionMappings.filter(m => m.employeeId === e.employeeId && (m.mappingType || 1) === 2).length;
+                const chargeBadge = chargeCount > 0 ? ` \u00b7 <span title="Pending additional charge(s) staged this session">${chargeCount} addl. charge staged</span>` : '';
+                        card.innerHTML = `
+                <div class="card-header">
+                    <div class="name">
+                        ${idx + 1}. ${e.employeeName}
+                    </div>
+
+                    <button class="emp-info-btn"
+                            type="button"
+                            title="Employee Details"
+                            onclick="event.stopPropagation();showEmployeeDetails(${e.employeeId})">
+                        <i class="fas fa-user-circle"></i>
+                    </button>
+                </div>
+
+                <div class="line2">
+                    ${e.yearsAtCurrentPost}y ${e.monthsAtCurrentPost}m at post ·
+                    Retires in ${e.remainingServiceYears}y ${e.remainingServiceMonths}m ·
+                    ${appBadge}${chargeBadge}${displacedBadge}
+                </div>
+
+                <div class="line2">
+                    ${e.currentOffice}
+                </div>
+
+                ${!e.isEligible
+                    ? `<div class="badge-ineligible">
+                        Needs ${lastMinYears}y (has ${e.yearsAtCurrentPost}y)
+                       </div>`
+                    : ''}
+            `;
+                if(e.isEligible){
+                    card.addEventListener('dragstart', ev=>{ ev.dataTransfer.setData('text/plain', JSON.stringify(e)); card.classList.add('dragging'); });
+                    card.addEventListener('dragend', ()=>card.classList.remove('dragging'));
+                }
+                wrap.appendChild(card);
+            });
+        }
+
+        function renderPosts(posts, stagedByPost){
+            const wrap = document.getElementById('postSlotsWrap');
+            wrap.innerHTML = '';
+
+            const filtered = posts.filter(p => {
+                if (postDistrictFilter.size > 0 && !postDistrictFilter.has(p.districtId)) return false;
+                if (postRegionFilter.size > 0 && !postRegionFilter.has(p.regionId)) return false;
+                if (postTypeFilter.size > 0){
+                    const key = p.status === 1 ? 'vacant' : 'filled';
+                    if (!postTypeFilter.has(key)) return false;
+                }
+                // Years-at-Post filter only narrows FILLED posts with a known tenure — vacant
+                // posts (nothing to measure) always pass through regardless of this filter.
+                if (postMinYearsAtPost !== null && p.status === 2){
+                    if (p.yearsAtPost === null || p.yearsAtPost === undefined || p.yearsAtPost < postMinYearsAtPost) return false;
+                }
+                return true;
+            });
+            document.getElementById('postCount').textContent = `${filtered.length} shown`;
+
+            if(filtered.length===0){ wrap.innerHTML = '<div class="empty-state" style="padding:24px;"><p>No posts match this scope.</p></div>'; return; }
+
+            filtered.forEach(p=>{
+                const staged = stagedByPost.get(p.postId);
+                const stagedIsCharge = staged && (staged.mappingType || 1) === 2;
+                const effective = staged && !stagedIsCharge
+                    ? { status: 2, occupiedByEmployeeId: staged.employeeId, occupiedByName: staged.employeeName + ' (staged)' }
+                    : { status: p.status, occupiedByEmployeeId: p.occupiedByEmployeeId, occupiedByName: p.occupiedByName };
+
+                const colorClass = p.isMahilaITI ? 'mahila' : (p.isPhITI ? 'ph' : '');
+                const slot = document.createElement('div');
+                const statusClass = staged ? 'staged' : (effective.status===2 ? 'filled' : '');
+                slot.className = 'slot' + (statusClass ? ' ' + statusClass : '') + (colorClass ? ' ' + colorClass : '');
+
+                let statusLine;
+                if(stagedIsCharge){
+                    statusLine = `Vacant \u2014 additional charge staged: ${staged.employeeName} (not yet in database)`;
+                } else if(staged){
+                    statusLine = `Staged \u2014 ${staged.employeeName} (not yet in database)`;
+                } else {
+                    statusLine = effective.status===1 ? 'Vacant' : `Filled${effective.occupiedByName ? ' \u2014 ' + effective.occupiedByName : ''}`;
+                    if(effective.status===1 && p.additionalChargeEmployeeName){
+                        statusLine += ` \u00b7 Additional charge: ${p.additionalChargeEmployeeName}`;
+                    }
+                }
+                const yearsLine = (!staged && p.status===2 && p.yearsAtPost !== null && p.yearsAtPost !== undefined)
+                    ? `<div class="meta">Years at Post: ${p.yearsAtPost}y</div>` : '';
+                slot.innerHTML = `
+                    <div class="name">${p.designation}</div>
+                    <div class="meta">${p.office}, ${p.district} \u2014 ${statusLine}</div>
+                    ${yearsLine}
+                `;
+                slot.addEventListener('dragover', ev=>{ ev.preventDefault(); slot.classList.add('dragover'); });
+                slot.addEventListener('dragleave', ()=>slot.classList.remove('dragover'));
+                slot.addEventListener('drop', async ev=>{
+                    ev.preventDefault(); slot.classList.remove('dragover');
+                    const emp = JSON.parse(ev.dataTransfer.getData('text/plain'));
+                    slot.classList.add('pending'); // "under consideration" until confirmed or cancelled
+                    pendingSlotEl = slot;
+                    await beginAllocation(emp, {
+                        ...p,
+                        status: stagedIsCharge ? p.status : effective.status,
+                        occupiedByEmployeeId: stagedIsCharge ? p.occupiedByEmployeeId : effective.occupiedByEmployeeId,
+                        occupiedByName: stagedIsCharge ? p.occupiedByName : effective.occupiedByName,
+                        additionalChargeEmployeeName: staged ? staged.employeeName : p.additionalChargeEmployeeName
+                    });
+                });
+                wrap.appendChild(slot);
+            });
+        }
+
+        // ---- Staging flow: validate against real-data rules -> confirm displacement (if any) -> stage locally ----
+        let pendingAllocation = null;
+        let pendingSlotEl = null;
+
+        function clearPendingSlot(){
+            if(pendingSlotEl){ pendingSlotEl.classList.remove('pending'); pendingSlotEl = null; }
+        }
+
+        async function beginAllocation(emp, post){
+            const minYears = parseInt(document.getElementById('minYears').value) || 0;
+            const validateRes = await fetch('@Url.Action("Validate", "TransferSuggestion")', {
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({ employeeId: emp.employeeId, postId: post.postId, minimumYearsAtPost: minYears })
+            });
+            const validation = await validateRes.json();
+            if(!validation.isValid){
+                showToast('Invalid assignment: ' + validation.errors.join(' '), true);
+                clearPendingSlot();
+                return;
+            }
+
+            pendingAllocation = { emp, post, minYears };
+
+            // Class-1: same native DISTRICT as the post's district. Class-2: same native
+            // TALUKA as the post's taluka. Either one is flagged before staging proceeds.
+            const classType = parseInt(getActive('classOpts'));
+            let nativeMatch = false, nativeMatchText = '';
+            if(classType === 1 && emp.nativeDistrictId && emp.nativeDistrictId === post.districtId){
+                nativeMatch = true;
+                nativeMatchText = `${emp.employeeName}'s native district (${emp.nativeDistrict}) is the same as this post's district (${post.district}).`;
+            } else if(classType === 2 && emp.nativeTalukaId && emp.nativeTalukaId === post.talukaId){
+                nativeMatch = true;
+                nativeMatchText = `${emp.employeeName}'s native taluka (${emp.nativeTaluka}) is the same as this post's taluka (${post.taluka}).`;
+            }
+            pendingAllocation.nativeMatchWarning = nativeMatch;
+
+            if(nativeMatch){
+                document.getElementById('nativeMatchMsg').textContent = nativeMatchText + ' Staging this move anyway is allowed, but it will be flagged in the Session Transfer Mappings table for review.';
+                document.getElementById('nativeMatchOverlay').classList.add('show');
+            } else {
+                continueAfterNativeCheck();
+            }
+        }
+
+        function closeNativeMatchConfirm(){
+            document.getElementById('nativeMatchOverlay').classList.remove('show');
+            pendingAllocation = null;
+            clearPendingSlot();
+        }
+        document.getElementById('nativeMatchConfirmBtn').addEventListener('click', ()=>{
+            document.getElementById('nativeMatchOverlay').classList.remove('show');
+            continueAfterNativeCheck();
+        });
+
+        function continueAfterNativeCheck(){
+            if(!pendingAllocation) return;
+            const { post, emp } = pendingAllocation;
+            if(post.status === 2 && post.occupiedByEmployeeId){
+                // Filled post — Transfer only (additional charge is only for vacant posts).
+                pendingAllocation.mappingType = 1; // Transfer
+                document.getElementById('displaceMsg').textContent =
+                    `${post.designation} at ${post.office} is currently held by ${post.occupiedByName || 'another officer'}. ` +
+                    `Staging ${emp.employeeName} here will mark them for unposting once this draft is committed.`;
+                document.getElementById('displaceOverlay').classList.add('show');
+            } else {
+                // Vacant post — let the user choose Transfer vs Additional Charge.
+                let msg = `${emp.employeeName} \u2192 ${post.designation} at ${post.office} is currently vacant. ` +
+                    `Transfer moves them here permanently (vacating their current post). Additional Charge lets them keep their current post and also cover this one \u2014 open-ended, until manually revoked.`;
+                if(post.additionalChargeEmployeeName){
+                    msg += ` Note: this post already has an additional charge holder (${post.additionalChargeEmployeeName}) \u2014 giving charge here will replace them.`;
+                }
+                document.getElementById('moveTypeMsg').textContent = msg;
+                document.getElementById('moveTypeOverlay').classList.add('show');
+            }
+        }
+
+        function closeMoveTypeChoice(){
+            document.getElementById('moveTypeOverlay').classList.remove('show');
+            pendingAllocation = null;
+            clearPendingSlot();
+        }
+        document.getElementById('transferChoiceBtn').addEventListener('click', ()=>{
+            document.getElementById('moveTypeOverlay').classList.remove('show');
+            if(pendingAllocation) pendingAllocation.mappingType = 1; // Transfer
+            stageAllocation();
+        });
+        document.getElementById('additionalChargeBtn').addEventListener('click', ()=>{
+            document.getElementById('moveTypeOverlay').classList.remove('show');
+            if(pendingAllocation) pendingAllocation.mappingType = 2; // AdditionalCharge
+            stageAllocation();
+        });
+
+        function closeDisplaceConfirm(){
+            document.getElementById('displaceOverlay').classList.remove('show');
+            pendingAllocation = null;
+            clearPendingSlot();
+        }
+        document.getElementById('displaceConfirmBtn').addEventListener('click', ()=>{
+            document.getElementById('displaceOverlay').classList.remove('show');
+            stageAllocation();
+        });
+
+        // Stages the move purely client-side. No network call, no DB write.
+        function stageAllocation(){
+            if(!pendingAllocation) return;
+            const { emp, post, minYears, nativeMatchWarning, mappingType } = pendingAllocation;
+            pendingAllocation = null;
+            clearPendingSlot();
+
+            const isAdditionalCharge = mappingType === 2;
+
+            sessionMappings.push({
+                draftId: 0,
+                employeeId: emp.employeeId,
+                employeeName: emp.employeeName,
+                postId: post.postId,
+                postLabel: `${post.designation} \u2014 ${post.office}, ${post.district}`,
+                previousPostId: emp.currentPostId ?? null,
+                previousPostLabel: emp.currentPostId ? `${emp.currentPost} \u2014 ${emp.currentOffice}, ${emp.currentDistrict}` : 'Unposted',
+                displacedEmployeeId: (!isAdditionalCharge && post.status === 2 && post.occupiedByEmployeeId !== emp.employeeId) ? post.occupiedByEmployeeId : null,
+                displacedEmployeeName: (!isAdditionalCharge && post.status === 2 && post.occupiedByEmployeeId !== emp.employeeId) ? post.occupiedByName : null,
+                minimumYearsAtPost: minYears,
+                nativeMatchWarning: !!nativeMatchWarning,
+                mappingType: mappingType || 1
+            });
+            setDraftDirty(true);
+            renderMappingsTable();
+            renderBoard();
+            showToast(nativeMatchWarning
+                ? 'Staged with a native-location warning flag \u2014 review it in the mappings table.'
+                : (isAdditionalCharge
+                    ? 'Additional charge staged \u2014 the employee keeps their current post. Click "Save Session" or "Commit to Database" when ready.'
+                    : 'Staged \u2014 click "Save Session" to keep it, or "Commit to Database" when ready.'), false);
+        }
+
+        // ---- Session mappings table ----
+        function renderMappingsTable(){
+            const tbody = document.getElementById('mappingTbody');
+            const emptyEl = document.getElementById('mappingEmptyState');
+
+            if(sessionMappings.length === 0){
+                document.querySelector('.table-wrap table').style.display = 'none';
+                emptyEl.style.display = 'block';
+                emptyEl.innerHTML = `<div class="empty-state"><div class="stamp-mark">\u21c4</div>
+                    <h3>No transfers staged yet this session</h3>
+                    <p>Drag an eligible employee onto a post above \u2014 each staged move will be listed here.</p></div>`;
+                return;
+            }
+            document.querySelector('.table-wrap table').style.display = 'table';
+            emptyEl.style.display = 'none';
+
+            tbody.innerHTML = sessionMappings.map((m, idx) => `
+                <tr>
+                    <td>${idx + 1}</td>
+                    <td>${m.employeeName}</td>
+                    <td>${m.previousPostLabel || '\u2014'}</td>
+                    <td>${(m.mappingType || 1) === 2 ? '<span class="stamp dep">Additional Charge</span>' : '<span class="stamp eligible">Transfer</span>'}</td>
+                    <td>${m.postLabel}${m.nativeMatchWarning ? ' <span class="stamp ineligible" title="Native district/taluka matches this post">\u26a0 Native match</span>' : ''}</td>
+                    <td>${m.displacedEmployeeName ? `<span class="stamp ineligible">${m.displacedEmployeeName}</span>` : '\u2014'}</td>
+                    <td class="row-actions">
+                        <button class="icon-btn danger" onclick="removeMapping(${idx})">Remove</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function removeMapping(index){
+            sessionMappings.splice(index, 1);
+            setDraftDirty(true);
+            renderMappingsTable();
+            renderBoard();
+            showToast('Removed from draft.', false);
+        }
+
+        document.getElementById('clearAllBtn').addEventListener('click', async ()=>{
+            const hadMappings = sessionMappings.length > 0;
+            sessionMappings = [];
+            await fetch('@Url.Action("ClearDraft", "TransferSuggestion")' + '?sessionName=' + encodeURIComponent(currentSessionName), {
+                method:'POST', headers:{ 'RequestVerificationToken': antiForgeryToken() }
+            });
+            setDraftDirty(false);
+            renderMappingsTable();
+
+            // Also resets both panels back to "show everything" — Eligible Employees and
+            // Available Posts filters included.
+            empDistrictFilter = new Set();
+            postDistrictFilter = new Set();
+            postTypeFilter = new Set();
+            empRegionFilter = new Set();
+            postRegionFilter = new Set();
+            postMinYearsAtPost = null;
+            document.getElementById('postMinYearsFilter').value = '';
+            buildChipBars();
+            renderBoard();
+
+            showToast(hadMappings ? 'Draft cleared (nothing had been written to the database) and filters reset.' : 'Filters reset.', false);
+        });
+
+        // ---- Save Session: persists the mappings AND the wizard inputs + display filters,
+        // so the whole working session (not just the moves) can be resumed later. ----
+        function currentSessionSettings(){
+            const cadreVal = document.getElementById('cadreSelect').value;
+            return {
+                classType: parseInt(getActive('classOpts')),
+                cadreId: cadreVal ? parseInt(cadreVal) : null,
+                minimumYearsAtPost: parseInt(document.getElementById('minYears').value) || 0,
+                applicationRequirement: parseInt(getActive('appOpts')),
+                empDistrictFilter: Array.from(empDistrictFilter),
+                postDistrictFilter: Array.from(postDistrictFilter),
+                postTypeFilter: Array.from(postTypeFilter),
+                empRegionFilter: Array.from(empRegionFilter),
+                postRegionFilter: Array.from(postRegionFilter),
+                postMinYearsAtPost: postMinYearsAtPost
+            };
+        }
+
+        document.getElementById('saveDraftBtn').addEventListener('click', async ()=>{
+            const payload = {
+                mappings: sessionMappings.map(m => ({
+                    draftId: m.draftId, employeeId: m.employeeId, employeeName: m.employeeName,
+                    postId: m.postId, postLabel: m.postLabel, previousPostId: m.previousPostId,
+                    previousPostLabel: m.previousPostLabel,
+                    displacedEmployeeId: m.displacedEmployeeId, displacedEmployeeName: m.displacedEmployeeName,
+                    minimumYearsAtPost: m.minimumYearsAtPost,
+                    nativeMatchWarning: m.nativeMatchWarning,
+                    mappingType: m.mappingType || 1
+                }))
+            };
+            const [draftRes, settingsRes] = await Promise.all([
+                fetch('@Url.Action("SaveDraft", "TransferSuggestion")' + '?sessionName=' + encodeURIComponent(currentSessionName), {
+                    method:'POST',
+                    headers:{'Content-Type':'application/json', 'RequestVerificationToken': antiForgeryToken() },
+                    body: JSON.stringify(payload)
+                }),
+                fetch('@Url.Action("SaveSessionSettings", "TransferSuggestion")' + '?sessionName=' + encodeURIComponent(currentSessionName), {
+                    method:'POST',
+                    headers:{'Content-Type':'application/json', 'RequestVerificationToken': antiForgeryToken() },
+                    body: JSON.stringify(currentSessionSettings())
+                })
+            ]);
+            if(draftRes.ok && settingsRes.ok){
+                setDraftDirty(false);
+                showToast(`Session "${currentSessionName}" saved \u2014 come back anytime and it will resume right here. The real database is unchanged.`, false);
+                await refreshSessionSelector();
+            } else {
+                showToast('Could not save the session.', true);
+            }
+        });
+
+        // ---- Commit to Database ----
+        document.getElementById('commitDraftBtn').addEventListener('click', ()=>{
+            if(sessionMappings.length === 0){ showToast('Nothing staged to commit.', false); return; }
+            document.getElementById('commitMsg').innerHTML = draftDirty
+                ? `You have <strong>unsaved</strong> staged changes. Commit always applies the last <strong>saved</strong> session \u2014 click "Save Session" first if you want these latest changes included. This writes to the real Employee and Post records and cannot be undone from this screen.`
+                : `This applies your saved draft (${sessionMappings.length} move(s)) to the real Employee and Post records and cannot be undone from this screen.`;
+            document.getElementById('commitOverlay').classList.add('show');
+        });
+        function closeCommitConfirm(){ document.getElementById('commitOverlay').classList.remove('show'); }
+        document.getElementById('commitConfirmBtn').addEventListener('click', async ()=>{
+            document.getElementById('commitOverlay').classList.remove('show');
+            const res = await fetch('@Url.Action("CommitDraft", "TransferSuggestion")' + '?sessionName=' + encodeURIComponent(currentSessionName), {
+                method:'POST', headers:{ 'RequestVerificationToken': antiForgeryToken() }
+            });
+            const result = await res.json();
+            showToast(result.message || (res.ok ? 'Committed.' : 'Commit failed.'), !res.ok && result.committedCount === 0);
+            if(result.errors && result.errors.length){
+                showToast('Some rows need review: ' + result.errors.join(' | '), true);
+            }
+            await loadSavedDraft();
+            setDraftDirty(false);
+            renderMappingsTable();
+            await generateSuggestions();
+        });
+
+        function setActiveOpt(containerId, value){
+            document.querySelectorAll(`#${containerId} .opt`).forEach(o=>{
+                o.classList.toggle('active', o.dataset.value === String(value));
+            });
+        }
+
+        // ---- Multiple Session: loads a named session's mappings + wizard inputs + filters ----
+        async function loadSession(sessionName){
+            currentSessionName = sessionName;
+            await loadSavedDraft();
+
+            // Restore the wizard inputs from a saved session, if there is one, before the
+            // first generation — so Class/Cadre/Duration/Application-rule resume exactly as left.
+            let savedSettings = null;
+            try {
+                const res = await fetch('@Url.Action("GetSessionSettings", "TransferSuggestion")' + '?sessionName=' + encodeURIComponent(sessionName));
+                if(res.ok) savedSettings = await res.json();
+            } catch { /* no saved session yet — proceed with defaults */ }
+
+            if(savedSettings){
+                setActiveOpt('classOpts', savedSettings.classType);
+                setActiveOpt('appOpts', savedSettings.applicationRequirement);
+                document.getElementById('minYears').value = savedSettings.minimumYearsAtPost;
+                document.getElementById('cadreSelect').value = savedSettings.cadreId || '';
+            }
+
+            renderMappingsTable();
+            await generateSuggestions();
+
+            // generateSuggestions() rebuilds the chip bars and resets filters to "show all" —
+            // now layer the saved filter selections back on top, checking only chips that
+            // still exist in the freshly-generated data.
+            if(savedSettings){
+                (savedSettings.empDistrictFilter || []).forEach(id => empDistrictFilter.add(id));
+                (savedSettings.postDistrictFilter || []).forEach(id => postDistrictFilter.add(id));
+                (savedSettings.postTypeFilter || []).forEach(v => postTypeFilter.add(v));
+                (savedSettings.empRegionFilter || []).forEach(id => empRegionFilter.add(id));
+                (savedSettings.postRegionFilter || []).forEach(id => postRegionFilter.add(id));
+                if(savedSettings.postMinYearsAtPost !== null && savedSettings.postMinYearsAtPost !== undefined){
+                    postMinYearsAtPost = savedSettings.postMinYearsAtPost;
+                    document.getElementById('postMinYearsFilter').value = postMinYearsAtPost;
+                }
+
+                document.querySelectorAll('#empDistrictChipBar .opt').forEach(chip => {
+                    if(chip._districtId !== undefined && empDistrictFilter.has(chip._districtId)) chip.classList.add('active');
+                });
+                document.querySelectorAll('#postDistrictChipBar .opt').forEach(chip => {
+                    if(chip._districtId !== undefined && postDistrictFilter.has(chip._districtId)) chip.classList.add('active');
+                });
+                document.querySelectorAll('#empRegionChipBar .opt').forEach(chip => {
+                    if(chip._districtId !== undefined && empRegionFilter.has(chip._districtId)) chip.classList.add('active');
+                });
+                document.querySelectorAll('#postRegionChipBar .opt').forEach(chip => {
+                    if(chip._districtId !== undefined && postRegionFilter.has(chip._districtId)) chip.classList.add('active');
+                });
+                document.querySelectorAll('#postTypeChipBar .opt').forEach(chip => {
+                    if(postTypeFilter.has(chip.dataset.value)) chip.classList.add('active');
+                });
+
+                // Region -> District lock-step: now that the saved region selection is
+                // restored above, re-derive each panel's district enabled/selected state
+                // from it — same rule as if the region chip had just been clicked live.
+                syncDistrictsToRegions('emp');
+                syncDistrictsToRegions('post');
+
+                renderBoard();
+                showToast(`Resumed session "${sessionName}".`, false);
+            }
+        }
+
+        async function refreshSessionSelector(){
+            const res = await fetch('@Url.Action("GetSessionNames", "TransferSuggestion")');
+            const names = res.ok ? await res.json() : ['Default'];
+            const sel = document.getElementById('sessionSelector');
+            sel.innerHTML = '';
+            names.forEach(n => {
+                const opt = document.createElement('option');
+                opt.value = n; opt.textContent = n;
+                if(n === currentSessionName) opt.selected = true;
+                sel.appendChild(opt);
+            });
+            return names;
+        }
+
+        document.getElementById('sessionSelector').addEventListener('change', async function(){
+            if(draftDirty){
+                const proceed = confirm('You have unsaved changes in the current session. Switch anyway and lose them?');
+                if(!proceed){ this.value = currentSessionName; return; }
+            }
+            await loadSession(this.value);
+        });
+
+        document.getElementById('newSessionBtn').addEventListener('click', async ()=>{
+            const name = prompt('Name for the new session:');
+            if(!name || !name.trim()) return;
+            const trimmed = name.trim();
+
+            // Reset the board to a blank slate under the new name — nothing is saved until
+            // "Save Session" is clicked, same as any other session.
+            sessionMappings = [];
+            currentSessionName = trimmed;
+            setDraftDirty(false);
+            renderMappingsTable();
+            await generateSuggestions();
+
+            const opt = document.createElement('option');
+            opt.value = trimmed; opt.textContent = trimmed + ' (unsaved)';
+            opt.selected = true;
+            document.getElementById('sessionSelector').appendChild(opt);
+            showToast(`New session "${trimmed}" started \u2014 click "Save Session" to keep it.`, false);
+        });
+
+        document.getElementById('deleteSessionBtn').addEventListener('click', async ()=>{
+            if(!confirm(`Delete the saved session "${currentSessionName}"? This only removes the staging/session data, never anything already committed to the database.`)) return;
+            await fetch('@Url.Action("DeleteSession", "TransferSuggestion")' + '?sessionName=' + encodeURIComponent(currentSessionName), {
+                method:'POST', headers:{ 'RequestVerificationToken': antiForgeryToken() }
+            });
+            showToast(`Session "${currentSessionName}" deleted.`, false);
+            const names = await refreshSessionSelector();
+            await loadSession(names[0] || 'Default');
+        });
+
+        (async function init(){
+            const names = await refreshSessionSelector();
+            await loadSession(names[0] || 'Default');
+        })();
+
+
+                       document.getElementById('exportExcelBtn').addEventListener('click', async () => {
+
+                if (sessionMappings.length === 0) {
+                    showToast('No data to export.', true);
+                    return;
+                }
+
+                const workbook = new ExcelJS.Workbook();
+
+                workbook.creator = 'Transfer Management System';
+                workbook.company = 'Government of Gujarat';
+                workbook.subject = 'Transfer Suggestion Report';
+                workbook.title = 'Session Transfer Mappings';
+
+                const ws = workbook.addWorksheet('Transfer Mappings', {
+                    pageSetup: {
+                        orientation: 'landscape',
+                        paperSize: 9,
+                        fitToPage: true,
+                        fitToWidth: 1
+                    }
+                });
+
+                //--------------------------------------------------
+                // COLUMN WIDTHS
+                //--------------------------------------------------
+
+                ws.columns = [
+                    { width: 8 },
+                    { width: 30 },
+                    { width: 40 },
+                    { width: 20 },
+                    { width: 42 },
+                    { width: 30 },
+                    { width: 18 }
+                ];
+
+                //--------------------------------------------------
+                // TITLE
+                //--------------------------------------------------
+
+                ws.mergeCells('A1:G1');
+                ws.getCell('A1').value = 'Government of Gujarat';
+
+                ws.mergeCells('A2:G2');
+                ws.getCell('A2').value =
+                    'Labour, Skill Development & Employment Department';
+
+                ws.mergeCells('A3:G3');
+                ws.getCell('A3').value =
+                    'TRANSFER MANAGEMENT SYSTEM';
+
+                ws.mergeCells('A4:G4');
+                ws.getCell('A4').value =
+                    'SESSION TRANSFER MAPPINGS REPORT';
+
+                [1,2,3,4].forEach(r=>{
+
+                    const cell = ws.getCell(`A${r}`);
+
+                    cell.alignment = {
+                        horizontal:'center',
+                        vertical:'middle'
+                    };
+
+                    cell.font = {
+                        bold:true,
+                        size: r===4 ? 16 : 14
+                    };
+
+                });
+
+                //--------------------------------------------------
+                // REPORT INFO
+                //--------------------------------------------------
+
+                const dt = new Date();
+
+                ws.getCell('A6').value = 'Generated On';
+                ws.getCell('B6').value = dt.toLocaleString();
+
+                ws.getCell('D6').value = 'Generated By';
+                ws.getCell('E6').value = 'Super Admin';
+
+                ws.getCell('F6').value = 'Total Records';
+                ws.getCell('G6').value = sessionMappings.length;
+
+                ['A6','D6','F6'].forEach(c=>{
+
+                    ws.getCell(c).font={
+                        bold:true
+                    };
+
+                });
+
+                //--------------------------------------------------
+                // TABLE HEADER
+                //--------------------------------------------------
+
+                const headerRow = 8;
+
+                ws.getRow(headerRow).values = [
+
+                    'S.No',
+
+                    'Employee',
+
+                    'Current Post',
+
+                    'Type',
+
+                    'Assigned To',
+
+                    'Displaced',
+
+                    'Native Match'
+
+                ];
+
+                ws.getRow(headerRow).height = 24;
+
+                ws.getRow(headerRow).eachCell(cell=>{
+
+                    cell.font={
+                        bold:true,
+                        color:{argb:'FFFFFFFF'}
+                    };
+
+                    cell.fill={
+                        type:'pattern',
+                        pattern:'solid',
+                        fgColor:{argb:'1F4E78'}
+                    };
+
+                    cell.alignment={
+                        horizontal:'center',
+                        vertical:'middle',
+                        wrapText:true
+                    };
+
+                    cell.border={
+                        top:{style:'thin'},
+                        bottom:{style:'thin'},
+                        left:{style:'thin'},
+                        right:{style:'thin'}
+                    };
+
+                });
+
+                //--------------------------------------------------
+                // DATA
+                //--------------------------------------------------
+
+                let rowNo = headerRow + 1;
+
+                sessionMappings.forEach((m,index)=>{
+
+                    const row = ws.getRow(rowNo);
+
+                    row.values = [
+
+                        index + 1,
+
+                        m.employeeName,
+
+                        m.previousPostLabel || '',
+
+                        (m.mappingType || 1) === 2
+                            ? 'Additional Charge'
+                            : 'Transfer',
+
+                        m.postLabel,
+
+                        m.displacedEmployeeName || '',
+
+                        m.nativeMatchWarning
+                            ? 'YES'
+                            : 'NO'
+
+                    ];
+
+                    row.height = 30;
+
+                    row.eachCell(cell=>{
+
+                        cell.border={
+
+                            top:{style:'thin'},
+                            bottom:{style:'thin'},
+                            left:{style:'thin'},
+                            right:{style:'thin'}
+
+                        };
+
+                        cell.alignment={
+
+                            vertical:'middle',
+                            wrapText:true
+
+                        };
+
+                    });
+
+                    //-----------------------------------
+                    // Zebra Rows
+                    //-----------------------------------
+
+                    if(index % 2 === 1){
+
+                        row.eachCell(cell=>{
+
+                            cell.fill={
+
+                                type:'pattern',
+
+                                pattern:'solid',
+
+                                fgColor:{argb:'F4F6F8'}
+
+                            };
+
+                        });
+
+                    }
+
+                    //-----------------------------------
+                    // Native Match Highlight
+                    //-----------------------------------
+
+                    if(m.nativeMatchWarning){
+
+                        row.getCell(7).font={
+                            bold:true,
+                            color:{argb:'FF0000'}
+                        };
+
+                    }
+
+                    rowNo++;
+
+                });
+
+                //--------------------------------------------------
+                // ALIGNMENTS
+                //--------------------------------------------------
+
+                for(let i=9;i<rowNo;i++){
+
+                    ws.getCell(`A${i}`).alignment={
+                        horizontal:'center',
+                        vertical:'middle'
+                    };
+
+                    ws.getCell(`D${i}`).alignment={
+                        horizontal:'center',
+                        vertical:'middle'
+                    };
+
+                    ws.getCell(`G${i}`).alignment={
+                        horizontal:'center',
+                        vertical:'middle'
+                    };
+
+                }
+
+                //--------------------------------------------------
+                // FREEZE HEADER
+                //--------------------------------------------------
+
+                ws.views = [{
+                    state:'frozen',
+                    ySplit:8
+                }];
+
+                //--------------------------------------------------
+                // AUTOFILTER
+                //--------------------------------------------------
+
+                ws.autoFilter = {
+
+                    from:'A8',
+
+                    to:'G8'
+
+                };
+
+                //--------------------------------------------------
+                // FOOTER
+                //--------------------------------------------------
+
+                rowNo += 2;
+
+                ws.mergeCells(`A${rowNo}:G${rowNo}`);
+
+                ws.getCell(`A${rowNo}`).value =
+                    'Generated from Transfer Management System - Government of Gujarat';
+
+                ws.getCell(`A${rowNo}`).font={
+                    italic:true
+                };
+
+                ws.getCell(`A${rowNo}`).alignment={
+                    horizontal:'center'
+                };
+
+                //--------------------------------------------------
+                // DOWNLOAD
+                //--------------------------------------------------
+
+                const buffer = await workbook.xlsx.writeBuffer();
+
+                saveAs(
+
+                    new Blob(
+                        [buffer],
+                        {
+                            type:
+                            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                        }
+                    ),
+
+                    `TransferMappings_${new Date().toISOString().slice(0,10)}.xlsx`
+
+                );
+
+            });
+
+                    document.getElementById("exportPdfBtn").addEventListener("click", function () {
+
+                if (sessionMappings.length === 0) {
+                    showToast("No data available to export.", true);
+                    return;
+                }
+
+                const { jsPDF } = window.jspdf;
+
+                const doc = new jsPDF({
+                    orientation: "landscape",
+                    unit: "mm",
+                    format: "a4"
+                });
+
+                // Uncomment after adding Gujarati font
+                doc.setFont("NotoGujarati");
+
+                const pageWidth = doc.internal.pageSize.getWidth();
+                const pageHeight = doc.internal.pageSize.getHeight();
+
+                //----------------------------------------------------
+                // Title
+                //----------------------------------------------------
+
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(18);
+                doc.text("Transfer Management System", pageWidth / 2, 12, {
+                    align: "center"
+                });
+
+                doc.setFontSize(13);
+                doc.text("Session Transfer Mappings", pageWidth / 2, 20, {
+                    align: "center"
+                });
+
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(9);
+
+                doc.text(
+                    "Generated : " +
+                    new Date().toLocaleString(),
+                    14,
+                    28
+                );
+
+                //----------------------------------------------------
+                // Table
+                //----------------------------------------------------
+
+                const body = sessionMappings.map((m, index) => [
+
+                    index + 1,
+
+                    m.employeeName,
+
+                    m.previousPostLabel || "-",
+
+                    (m.mappingType || 1) === 2
+                        ? "Additional Charge"
+                        : "Transfer",
+
+                    m.postLabel,
+
+                    m.displacedEmployeeName || "-",
+
+                    m.nativeMatchWarning
+                        ? "Yes"
+                        : "No"
+
+                ]);
+
+                        doc.setFontSize(18);
+            doc.text("ગુજરાત સરકાર", 14, 15);
+            doc.text("અમદાવાદ", 14, 25);
+                doc.autoTable({
+
+                    startY: 34,
+
+                    head: [[
+                        "S.No",
+                        "Employee",
+                        "Current Post",
+                        "Type",
+                        "Assigned To",
+                        "Displaced",
+                        "Native Match"
+                    ]],
+
+                    body: body,
+
+                    theme: "grid",
+
+                    styles: {
+                        fontSize: 8,
+                        cellPadding: 2,
+                        overflow: "linebreak",
+                        valign: "middle"
+                    },
+
+                    headStyles: {
+                        fillColor: [28, 63, 121],
+                        textColor: 255,
+                        fontStyle: "bold",
+                        halign: "center"
+                    },
+
+                    alternateRowStyles: {
+                        fillColor: [245, 245, 245]
+                    },
+
+                    columnStyles: {
+
+                        0: {
+                            cellWidth: 12,
+                            halign: "center"
+                        },
+
+                        1: {
+                            cellWidth: 42
+                        },
+
+                        2: {
+                            cellWidth: 70
+                        },
+
+                        3: {
+                            cellWidth: 28,
+                            halign: "center"
+                        },
+
+                        4: {
+                            cellWidth: 82
+                        },
+
+                        5: {
+                            cellWidth: 40
+                        },
+
+                        6: {
+                            cellWidth: 22,
+                            halign: "center"
+                        }
+
+                    },
+
+                    margin: {
+                        left: 10,
+                        right: 10
+                    },
+
+                    didDrawPage: function () {
+
+                        //------------------------------------------------
+                        // Header Line
+                        //------------------------------------------------
+
+                        doc.setDrawColor(180);
+
+                        doc.line(
+                            10,
+                            30,
+                            pageWidth - 10,
+                            30
+                        );
+
+                        //------------------------------------------------
+                        // Footer
+                        //------------------------------------------------
+
+                        doc.setFontSize(8);
+
+                        doc.text(
+                            "Transfer Management System",
+                            10,
+                            pageHeight - 6
+                        );
+
+                        doc.text(
+                            "Page " + doc.internal.getNumberOfPages(),
+                            pageWidth - 20,
+                            pageHeight - 6
+                        );
+
+                    }
+
+                });
+
+                //----------------------------------------------------
+                // Save
+                //----------------------------------------------------
+
+                const fileName =
+                    "TransferMappings_" +
+                    new Date().toISOString().substring(0, 10) +
+                    ".pdf";
+
+                doc.save(fileName);
+
+            });
+    </script>
+
+    <script>
+
+                    function closeEmployeeDetails() {
+            document.getElementById("employeeDetailOverlay")
+                .classList.remove("show");
+        }
+
+        async function showEmployeeDetails(employeeId) {
+
+            const res = await fetch(
+                '@Url.Action("GetEmployeeDetails", "TransferSuggestion")?employeeId=' + employeeId);
+
+            if (!res.ok) {
+                showToast("Unable to load employee details.", true);
+                return;
+            }
+
+            const e = await res.json();
+        document.getElementById("employeeDetailBody").innerHTML = `
+
+        <div class="employee-profile">
+
+            <div class="profile-header">
+                <div>
+                    <h4>${e.employeeName}</h4>
+                    <div class="text-muted">${e.designation}</div>
+                </div>
+
+            </div>
+
+            <table class="table table-bordered table-hover align-middle mb-0 employee-detail-table">
+
+                <tbody>
+
+                    <tr class="table-secondary">
+                        <th colspan="4">Basic Information</th>
+                    </tr>
+
+                    <tr>
+                        <th>Employee Code</th>
+                        <td>${e.employeeCode}</td>
+
+                        <th>Gender</th>
+                        <td>${e.gender}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Date of Birth</th>
+                        <td>${e.dateOfBirth}</td>
+
+                        <th>Date of Retirement</th>
+                        <td>${e.retirementDate}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Remaining Service</th>
+                        <td>${e.remainingServiceYears} Years</td>
+
+                        <th>Transfer Application</th>
+                        <td>
+                            ${e.hasTransferApplication
+                                ? '<span class="badge bg-success">Yes</span>'
+                                : '<span class="badge bg-danger">No</span>'}
+                        </td>
+                    </tr>
+
+                    <tr class="table-secondary">
+                        <th colspan="4">Current Posting</th>
+                    </tr>
+
+                    <tr>
+                        <th>Current Office</th>
+                        <td>${e.currentOffice}</td>
+
+                        <th>Current District</th>
+                        <td>${e.currentDistrict}</td>
+                    </tr>
+
+                    <tr>
+                        <th>Current Post Since</th>
+                        <td>${e.currentPostDate}</td>
+
+                        <th>Years at Current Post</th>
+                        <td>${e.yearsAtCurrentPost}</td>
+                    </tr>
+
+
+
+                    <tr class="table-secondary">
+                        <th colspan="4">Native Information</th>
+                    </tr>
+
+                    <tr>
+                        <th>Native District</th>
+                        <td>${e.nativeDistrict}</td>
+
+                        <th>Native Taluka</th>
+                        <td>${e.nativeTaluka}</td>
+                    </tr>
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        `;
+
+            document.getElementById("employeeDetailOverlay")
+                .classList.add("show");
+        }
+    </script>
+}

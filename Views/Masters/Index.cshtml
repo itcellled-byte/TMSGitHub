@@ -1,0 +1,195 @@
+@{
+    ViewData["Title"] = "Master Management";
+    var districts = ViewBag.Districts as List<District> ?? new();
+    var talukas = ViewBag.Talukas as List<Taluka> ?? new();
+    var cities = ViewBag.Cities as List<City> ?? new();
+    var offices = ViewBag.Offices as List<Office> ?? new();
+    var cadres = ViewBag.Cadres as List<Cadre> ?? new();
+    var officesEmp = ViewBag.OfficesEmp as List<OfficeEmp> ?? new();
+    var regions = ViewBag.Regions as List<Region> ?? new();
+}
+
+<div class="page-head">
+    <h1>Master Management</h1>
+    <p>District, Taluka, City &amp; Office masters used across Post and Resource management.</p>
+</div>
+
+<div class="charts-grid">
+    <!-- District -->
+    <div class="chart-card">
+        <h3>Districts</h3>
+        <table style="margin-bottom:12px;">
+            <thead><tr><th>ID</th><th>Name</th></tr></thead>
+            <tbody>
+                @foreach (var d in districts) { <tr><td class="mono-cell">@d.DistrictId</td><td>@d.DistrictName</td></tr> }
+            </tbody>
+        </table>
+        <form asp-controller="Masters" asp-action="AddDistrict" method="post" style="display:flex;gap:8px;">
+            @Html.AntiForgeryToken()
+            <input name="districtName" placeholder="New district name" style="flex:1;padding:7px 9px;border:1px solid var(--rule);border-radius:4px;" required />
+            <button class="btn btn-primary" type="submit">Add</button>
+        </form>
+    </div>
+
+    <!-- Taluka -->
+    <div class="chart-card">
+        <h3>Talukas</h3>
+        <table style="margin-bottom:12px;">
+            <thead><tr><th>ID</th><th>District</th><th>Name</th></tr></thead>
+            <tbody>
+                @foreach (var t in talukas) { <tr><td class="mono-cell">@t.TalukaId</td><td>@(districts.FirstOrDefault(d=>d.DistrictId==t.DistrictId)?.DistrictName)</td><td>@t.TalukaName</td></tr> }
+            </tbody>
+        </table>
+        <form asp-controller="Masters" asp-action="AddTaluka" method="post" style="display:flex;gap:8px;">
+            @Html.AntiForgeryToken()
+            <select name="districtId" required style="padding:7px;border:1px solid var(--rule);border-radius:4px;">
+                <option value="">District…</option>
+                @foreach (var d in districts) { <option value="@d.DistrictId">@d.DistrictName</option> }
+            </select>
+            <input name="talukaName" placeholder="New taluka name" style="flex:1;padding:7px 9px;border:1px solid var(--rule);border-radius:4px;" required />
+            <button class="btn btn-primary" type="submit">Add</button>
+        </form>
+    </div>
+
+    <!-- City -->
+    <div class="chart-card">
+        <h3>Cities</h3>
+        <table style="margin-bottom:12px;">
+            <thead><tr><th>ID</th><th>District</th><th>Taluka</th><th>Name</th></tr></thead>
+            <tbody>
+                @foreach (var c in cities) { <tr><td class="mono-cell">@c.CityId</td><td>@(districts.FirstOrDefault(d=>d.DistrictId==c.DistrictId)?.DistrictName)</td><td>@(talukas.FirstOrDefault(t=>t.TalukaId==c.TalukaId)?.TalukaName)</td><td>@c.CityName</td></tr> }
+            </tbody>
+        </table>
+        <form asp-controller="Masters" asp-action="AddCity" method="post" style="display:flex;gap:8px;flex-wrap:wrap;">
+            @Html.AntiForgeryToken()
+            <select name="districtId" required style="padding:7px;border:1px solid var(--rule);border-radius:4px;">
+                <option value="">District…</option>
+                @foreach (var d in districts) { <option value="@d.DistrictId">@d.DistrictName</option> }
+            </select>
+            <select name="talukaId" required style="padding:7px;border:1px solid var(--rule);border-radius:4px;">
+                <option value="">Taluka…</option>
+                @foreach (var t in talukas) { <option value="@t.TalukaId">@t.TalukaName</option> }
+            </select>
+            <input name="cityName" placeholder="New city name" style="flex:1;padding:7px 9px;border:1px solid var(--rule);border-radius:4px;" required />
+            <button class="btn btn-primary" type="submit">Add</button>
+        </form>
+    </div>
+
+    <!-- Office -->
+    <div class="chart-card">
+        <h3>Offices</h3>
+        <table style="margin-bottom:12px;">
+            <thead><tr><th>ID</th><th>Name</th><th>Type</th><th>District</th></tr></thead>
+            <tbody>
+                @foreach (var o in offices) { <tr><td class="mono-cell">@o.OfficeId</td><td>@o.OfficeName</td><td>@o.OfficeType</td><td>@(districts.FirstOrDefault(d=>d.DistrictId==o.DistrictId)?.DistrictName)</td></tr> }
+            </tbody>
+        </table>
+        <form asp-controller="Masters" asp-action="AddOffice" method="post" style="display:flex;gap:8px;flex-wrap:wrap;">
+            @Html.AntiForgeryToken()
+            <input name="officeName" placeholder="Office name" style="flex:1;padding:7px 9px;border:1px solid var(--rule);border-radius:4px;" required />
+            <select name="officeType" required style="padding:7px;border:1px solid var(--rule);border-radius:4px;">
+                <option value="ITI">ITI</option>
+                <option value="RegionalDeputyDirector">Regional Deputy Director</option>
+                <option value="HeadOffice">Head Office</option>
+            </select>
+            <select name="districtId" required style="padding:7px;border:1px solid var(--rule);border-radius:4px;">
+                <option value="">District…</option>
+                @foreach (var d in districts) { <option value="@d.DistrictId">@d.DistrictName</option> }
+            </select>
+            <select name="talukaId" required style="padding:7px;border:1px solid var(--rule);border-radius:4px;">
+                <option value="">Taluka…</option>
+                @foreach (var t in talukas) { <option value="@t.TalukaId">@t.TalukaName</option> }
+            </select>
+            <select name="cityId" required style="padding:7px;border:1px solid var(--rule);border-radius:4px;">
+                <option value="">City…</option>
+                @foreach (var c in cities) { <option value="@c.CityId">@c.CityName</option> }
+            </select>
+            <button class="btn btn-primary" type="submit">Add</button>
+        </form>
+    </div>
+
+    <!-- Cadre -->
+    <div class="chart-card">
+        <h3>Cadres</h3>
+        <table style="margin-bottom:12px;">
+            <thead><tr><th>ID</th><th>Name</th></tr></thead>
+            <tbody>
+                @foreach (var c in cadres) { <tr><td class="mono-cell">@c.CadreId</td><td>@c.CadreName</td></tr> }
+            </tbody>
+        </table>
+        <form asp-controller="Masters" asp-action="AddCadre" method="post" style="display:flex;gap:8px;">
+            @Html.AntiForgeryToken()
+            <input name="cadreName" placeholder="New cadre name" style="flex:1;padding:7px 9px;border:1px solid var(--rule);border-radius:4px;" required />
+            <button class="btn btn-primary" type="submit">Add</button>
+        </form>
+    </div>
+
+    <!-- Office (Emp) -->
+    <div class="chart-card">
+        <h3>Offices (Emp)</h3>
+        <p style="font-size:12px;color:var(--ink-soft);margin-top:-6px;margin-bottom:10px;">Separate office list used by Post Management (Emp) — Employment Cadre.</p>
+        <table style="margin-bottom:12px;">
+            <thead><tr><th>ID</th><th>Name</th><th>District</th></tr></thead>
+            <tbody>
+                @foreach (var o in officesEmp) { <tr><td class="mono-cell">@o.OfficeEmpId</td><td>@o.OfficeName</td><td>@(districts.FirstOrDefault(d=>d.DistrictId==o.DistrictId)?.DistrictName)</td></tr> }
+            </tbody>
+        </table>
+        <form asp-controller="Masters" asp-action="AddOfficeEmp" method="post" style="display:flex;gap:8px;flex-wrap:wrap;">
+            @Html.AntiForgeryToken()
+            <input name="officeName" placeholder="Office (Emp) name" style="flex:1;padding:7px 9px;border:1px solid var(--rule);border-radius:4px;" required />
+            <select name="districtId" required style="padding:7px;border:1px solid var(--rule);border-radius:4px;">
+                <option value="">District…</option>
+                @foreach (var d in districts) { <option value="@d.DistrictId">@d.DistrictName</option> }
+            </select>
+            <select name="talukaId" required style="padding:7px;border:1px solid var(--rule);border-radius:4px;">
+                <option value="">Taluka…</option>
+                @foreach (var t in talukas) { <option value="@t.TalukaId">@t.TalukaName</option> }
+            </select>
+            <select name="cityId" required style="padding:7px;border:1px solid var(--rule);border-radius:4px;">
+                <option value="">City…</option>
+                @foreach (var c in cities) { <option value="@c.CityId">@c.CityName</option> }
+            </select>
+            <button class="btn btn-primary" type="submit">Add</button>
+        </form>
+    </div>
+
+    <!-- Region -->
+    <div class="chart-card">
+        <h3>Regions</h3>
+        <p style="font-size:12px;color:var(--ink-soft);margin-top:-6px;margin-bottom:10px;">Groups districts for the Region filter in Transfer Suggestion. Create regions here, then assign districts below.</p>
+        <table style="margin-bottom:12px;">
+            <thead><tr><th>ID</th><th>Name</th></tr></thead>
+            <tbody>
+                @foreach (var r in regions) { <tr><td class="mono-cell">@r.RegionId</td><td>@r.RegionName</td></tr> }
+            </tbody>
+        </table>
+        <form asp-controller="Masters" asp-action="AddRegion" method="post" style="display:flex;gap:8px;">
+            @Html.AntiForgeryToken()
+            <input name="regionName" placeholder="New region name" style="flex:1;padding:7px 9px;border:1px solid var(--rule);border-radius:4px;" required />
+            <button class="btn btn-primary" type="submit">Add</button>
+        </form>
+    </div>
+
+    <!-- District -> Region assignment -->
+    <div class="chart-card">
+        <h3>Assign District to Region</h3>
+        <table style="margin-bottom:12px;">
+            <thead><tr><th>District</th><th>Region</th></tr></thead>
+            <tbody>
+                @foreach (var d in districts) { <tr><td>@d.DistrictName</td><td>@(regions.FirstOrDefault(r=>r.RegionId==d.RegionId)?.RegionName ?? "—")</td></tr> }
+            </tbody>
+        </table>
+        <form asp-controller="Masters" asp-action="AssignDistrictRegion" method="post" style="display:flex;gap:8px;flex-wrap:wrap;">
+            @Html.AntiForgeryToken()
+            <select name="districtId" required style="padding:7px;border:1px solid var(--rule);border-radius:4px;">
+                <option value="">District…</option>
+                @foreach (var d in districts) { <option value="@d.DistrictId">@d.DistrictName</option> }
+            </select>
+            <select name="regionId" style="padding:7px;border:1px solid var(--rule);border-radius:4px;">
+                <option value="">No region (clear)</option>
+                @foreach (var r in regions) { <option value="@r.RegionId">@r.RegionName</option> }
+            </select>
+            <button class="btn btn-primary" type="submit">Assign</button>
+        </form>
+    </div>
+</div>

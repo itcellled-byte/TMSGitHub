@@ -1,0 +1,153 @@
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    string NavClass(string controller) => currentController.Equals(controller, StringComparison.OrdinalIgnoreCase) ? "nav-item active" : "nav-item";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] — Transfer Management System</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" />
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="~/fonts/NotoSansGujarati.js" asp-append-version="true"></script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+   
+
+ 
+</head>
+<body>
+<div class="app">
+    <nav class="sidebar">
+        <div class="brand">
+            <div class="mark">TMS</div>
+            <div class="name">Transfer Management System</div>
+            <div class="dept">Gujarat Labour, Skill Development &amp; Employment Dept.</div>
+        </div>
+        <ul class="nav">
+            <li class="@NavClass("Dashboard")"><a asp-controller="Dashboard" asp-action="Index" style="color:inherit;display:flex;gap:11px;width:100%;"><span class="idx">01</span>Dashboard</a></li>
+            <li class="@NavClass("Masters")"><a asp-controller="Masters" asp-action="Index" style="color:inherit;display:flex;gap:11px;width:100%;"><span class="idx">02</span>Master Management</a></li>
+            <li class="@NavClass("Posts")"><a asp-controller="Posts" asp-action="Index" style="color:inherit;display:flex;gap:11px;width:100%;"><span class="idx">03</span>Post Management</a></li>
+            <li class="@NavClass("PostsEmp")"><a asp-controller="PostsEmp" asp-action="Index" style="color:inherit;display:flex;gap:11px;width:100%;"><span class="idx">03b</span>Post Management (Emp)</a></li>
+            <li class="@NavClass("Resources")"><a asp-controller="Resources" asp-action="Index" style="color:inherit;display:flex;gap:11px;width:100%;"><span class="idx">04</span>Resource Management</a></li>
+            <li class="@NavClass("TransferApplications")"><a asp-controller="TransferApplications" asp-action="Index" style="color:inherit;display:flex;gap:11px;width:100%;"><span class="idx">05</span>Transfer Applications</a></li>
+            <li class="@NavClass("TransferSuggestion")"><a asp-controller="TransferSuggestion" asp-action="Index" style="color:inherit;display:flex;gap:11px;width:100%;"><span class="idx">06</span>Transfer Suggestion</a></li>
+            <li class="@NavClass("Reports")"><a asp-controller="Reports" asp-action="Index" style="color:inherit;display:flex;gap:11px;width:100%;"><span class="idx">07</span>Reports</a></li>
+        </ul>
+        <div class="foot">TMS · v1.0 · GUJARAT GOVT</div>
+    </nav>
+
+    <div class="main">
+        <div class="topbar">
+            <div style="display:flex;align-items:center;gap:14px;">
+                <button class="sidebar-toggle" id="sidebarToggleBtn" type="button" title="Show/hide sidebar" aria-label="Toggle sidebar">☰</button>
+                <div class="breadcrumb">Home <span class="sep">/</span> <b>@ViewData["Title"]</b></div>
+            </div>
+            <div class="user-chip">
+                <span class="role-stamp">Super Admin</span>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <span>@User.Identity.Name</span>
+                    <form asp-controller="Account" asp-action="Logout" method="post" style="display:inline;">
+                        <button type="submit" class="logout-link">Log out</button>
+                    </form>
+                }
+            </div>
+        </div>
+
+        <div class="content">
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert-success">@TempData["Success"]</div>
+            }
+            @if (TempData["ImportErrors"] != null)
+            {
+                <div class="alert-error">Some rows were skipped: @TempData["ImportErrors"]</div>
+            }
+
+            @RenderBody()
+        </div>
+    </div>
+</div>
+
+<!-- ============ Shared confirmation dialog ============ -->
+<div class="overlay" id="confirmOverlay">
+    <div class="modal">
+        <div class="warn-stamp">!</div>
+        <h3 id="confirmTitle">Are you sure?</h3>
+        <p id="confirmMsg">This action can't be undone.</p>
+        <div class="confirm-actions">
+            <button class="btn btn-ghost" type="button" onclick="closeConfirm()">Cancel</button>
+            <form id="confirmForm" method="post">
+                @Html.AntiForgeryToken()
+                <button class="btn btn-danger-ghost" type="submit">Confirm</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    // Reusable delete/confirm pattern: any button with data-confirm-url + data-confirm-msg
+    function confirmAction(url, title, message){
+        document.getElementById('confirmForm').action = url;
+        document.getElementById('confirmTitle').textContent = title || 'Are you sure?';
+        document.getElementById('confirmMsg').textContent = message || "This action can't be undone.";
+        document.getElementById('confirmOverlay').classList.add('show');
+    }
+    function closeConfirm(){ document.getElementById('confirmOverlay').classList.remove('show'); }
+
+    document.addEventListener('click', function(e){
+        const btn = e.target.closest('[data-confirm-url]');
+        if(btn){
+            e.preventDefault();
+            confirmAction(btn.dataset.confirmUrl, btn.dataset.confirmTitle, btn.dataset.confirmMsg);
+        }
+    });
+
+    function showToast(msg, isError){
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.className = 'toast' + (isError ? ' error' : '');
+        t.style.display = 'block';
+        clearTimeout(window._toastTimer);
+        window._toastTimer = setTimeout(()=>{ t.style.display='none'; }, 3200);
+    }
+
+    // Sidebar hide/show toggle. Preference persists across pages/visits.
+    (function(){
+        const sidebar = document.querySelector('.sidebar');
+        const btn = document.getElementById('sidebarToggleBtn');
+        if(!sidebar || !btn) return;
+        if(localStorage.getItem('tms_sidebar_collapsed') === '1') sidebar.classList.add('collapsed');
+        btn.addEventListener('click', function(){
+            sidebar.classList.toggle('collapsed');
+            localStorage.setItem('tms_sidebar_collapsed', sidebar.classList.contains('collapsed') ? '1' : '0');
+        });
+    })();
+</script>
+
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

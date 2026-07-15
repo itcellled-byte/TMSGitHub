@@ -1,0 +1,72 @@
+@model TransferApplication
+@{
+    ViewData["Title"] = "Edit Transfer Application";
+    var employees = ViewBag.Employees as List<Employee> ?? new();
+    var offices = ViewBag.Offices as List<Office> ?? new();
+}
+
+<div class="page-head">
+    <h1>Edit Transfer Application</h1>
+    <p>APP-@Model.ApplicationId</p>
+</div>
+
+<div class="form-card">
+    <form asp-controller="TransferApplications" asp-action="Edit" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="ApplicationId" />
+        <div asp-validation-summary="ModelOnly" class="alert-error"></div>
+
+        <div class="form-row">
+            <label asp-for="EmployeeId">Employee</label>
+            <select asp-for="EmployeeId">
+                @foreach (var e in employees) { <option value="@e.EmployeeId">@e.EmployeeName (EMP-@e.EmployeeId)</option> }
+            </select>
+        </div>
+
+        <div class="form-row">
+            <label asp-for="ApplicationTypes">Application Type (select one or more)</label>
+            <select asp-for="ApplicationTypes" asp-items="Html.GetEnumSelectList<ApplicationType>()" multiple size="7"></select>
+            <span asp-validation-for="ApplicationTypes" class="field-validation-error"></span>
+        </div>
+
+        <div class="form-row">
+            <label asp-for="Reason">Reason</label>
+            <textarea asp-for="Reason" rows="3"></textarea>
+            <span asp-validation-for="Reason" class="field-validation-error"></span>
+        </div>
+
+        <div class="form-row">
+            <label asp-for="PreferredOfficeIds">Office Choice (select up to 3)</label>
+            <select asp-for="PreferredOfficeIds" id="officeChoiceSelect" multiple size="6">
+                @foreach (var o in offices) { <option value="@o.OfficeId">@o.OfficeName</option> }
+            </select>
+            <span id="officeChoiceError" class="field-validation-error" style="display:none;">You can select at most 3 offices.</span>
+            <span asp-validation-for="PreferredOfficeIds" class="field-validation-error"></span>
+        </div>
+
+        <div class="form-row">
+            <label asp-for="Status">Status</label>
+            <select asp-for="Status" asp-items="Html.GetEnumSelectList<ApplicationStatus>()"></select>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save changes</button>
+            <a class="btn btn-ghost" asp-controller="TransferApplications" asp-action="Index">Cancel</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+    document.getElementById('officeChoiceSelect').addEventListener('change', function(){
+        const selected = Array.from(this.selectedOptions);
+        const errorEl = document.getElementById('officeChoiceError');
+        if (selected.length > 3){
+            selected[selected.length - 1].selected = false;
+            errorEl.style.display = 'block';
+        } else {
+            errorEl.style.display = 'none';
+        }
+    });
+</script>
+}

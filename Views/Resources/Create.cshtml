@@ -1,0 +1,201 @@
+@using System.Text.Json
+@model EmployeeFormDto
+@{
+    ViewData["Title"] = "Add Employee";
+    var districts = ViewBag.Districts as List<District> ?? new();
+    var talukas = ViewBag.Talukas as List<Taluka> ?? new();
+    var cadres = ViewBag.Cadres as List<Cadre> ?? new();
+    var offices = ViewBag.Offices as List<Office> ?? new();
+    var officeEmps = ViewBag.OfficeEmps as List<OfficeEmp> ?? new();
+}
+
+<div class="page-head">
+    <h1>Add Employee</h1>
+    <p>Create a new employee master record.</p>
+</div>
+
+<div class="form-card">
+    <form asp-controller="Resources" asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="alert-error"></div>
+
+        <div class="form-row">
+            <label asp-for="EmployeeName">Employee Name</label>
+            <input asp-for="EmployeeName" />
+            <span asp-validation-for="EmployeeName" class="field-validation-error"></span>
+        </div>
+
+        <div class="form-two">
+            <div class="form-row">
+                <label asp-for="Gender">Gender</label>
+                <select asp-for="Gender">
+                    <option value="">Select…</option>
+                    <option>Male</option><option>Female</option><option>Other</option>
+                </select>
+                <span asp-validation-for="Gender" class="field-validation-error"></span>
+            </div>
+            <div class="form-row">
+                <label asp-for="ClassType">Class Type</label>
+                <select asp-for="ClassType" asp-items="Html.GetEnumSelectList<ClassType>()"></select>
+                <span asp-validation-for="ClassType" class="field-validation-error"></span>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <label  asp-for="CadreId">Cadre</label>
+            <select asp-for="CadreId" id="cadreSelect">
+                <option value="">Select…</option>
+                @foreach (var c in cadres) { <option value="@c.CadreId">@c.CadreName</option> }
+            </select>
+            <span asp-validation-for="CadreId" class="field-validation-error"></span>
+        </div>
+
+        <div class="form-row">
+            <label asp-for="Designation">Designation</label>
+            <input asp-for="Designation" />
+            <span asp-validation-for="Designation" class="field-validation-error"></span>
+        </div>
+        <div class="form-row">
+            <label asp-for="CurrentOfficeId">Current Office</label>
+
+            <select asp-for="CurrentOfficeId" id="officeSelect">
+                <option value="">Select...</option>
+            </select>
+
+            <span asp-validation-for="CurrentOfficeId"
+                  class="field-validation-error"></span>
+        </div>
+
+        <div class="form-two">
+            <div class="form-row">
+                <label asp-for="DistrictId">District</label>
+                <select asp-for="DistrictId">
+                    <option value="">Select…</option>
+                    @foreach (var d in districts) { <option value="@d.DistrictId">@d.DistrictName</option> }
+                </select>
+                <span asp-validation-for="DistrictId" class="field-validation-error"></span>
+            </div>
+            <div class="form-row">
+                <label asp-for="NativeDistrictId">Native District</label>
+                <select asp-for="NativeDistrictId" id="nativeDistrictSelect">
+                    <option value="">Select…</option>
+                    @foreach (var d in districts) { <option value="@d.DistrictId">@d.DistrictName</option> }
+                </select>
+                <span asp-validation-for="NativeDistrictId" class="field-validation-error"></span>
+            </div>
+        </div>
+
+        <div class="form-two">
+            <div class="form-row">
+                <label asp-for="NativeTalukaId">Native Taluka</label>
+                <select asp-for="NativeTalukaId" id="nativeTalukaSelect">
+                    <option value="">Select native district first…</option>
+                </select>
+                <span asp-validation-for="NativeTalukaId" class="field-validation-error"></span>
+            </div>
+        </div>
+
+        <div class="form-two">
+            <div class="form-row">
+                <label asp-for="DateOfBirth">Date of Birth</label>
+                <input asp-for="DateOfBirth" type="date" />
+                <span asp-validation-for="DateOfBirth" class="field-validation-error"></span>
+            </div>
+            <div class="form-row">
+                <label asp-for="DateOfAppointmentAtPresentPost">Date of Appointment (present post)</label>
+                <input asp-for="DateOfAppointmentAtPresentPost" type="date" />
+                <span asp-validation-for="DateOfAppointmentAtPresentPost" class="field-validation-error"></span>
+            </div>
+        </div>
+
+        <div class="form-two">
+            <div class="form-row">
+                <label asp-for="MobileNumber">Mobile Number</label>
+                <input asp-for="MobileNumber" />
+                <span asp-validation-for="MobileNumber" class="field-validation-error"></span>
+            </div>
+            <div class="form-row">
+                <label asp-for="EmailAddress">Email Address</label>
+                <input asp-for="EmailAddress" type="email" />
+                <span asp-validation-for="EmailAddress" class="field-validation-error"></span>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <label asp-for="EmploymentStatus">Employment Status</label>
+            <select asp-for="EmploymentStatus" asp-items="Html.GetEnumSelectList<EmploymentStatus>()"></select>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save employee</button>
+            <a class="btn btn-ghost" asp-controller="Resources" asp-action="Index">Cancel</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+           const itiOffices = @Html.Raw(JsonSerializer.Serialize(
+                    offices.Select(o => new
+                    {
+                            id = o.OfficeId,
+                            name = o.OfficeName
+                    })
+            ));
+
+    const empOffices = @Html.Raw(JsonSerializer.Serialize(
+                officeEmps.Select(o => new
+                {
+                        id = o.OfficeEmpId,
+                        name = o.OfficeName
+                })
+        ));
+
+    const allNativeTalukas = @Html.Raw(JsonSerializer.Serialize(
+                talukas.Select(t => new
+                {
+                        talukaId = t.TalukaId,
+                        talukaName = t.TalukaName,
+                        districtId = t.DistrictId
+                })
+        ));
+    function populateNativeTaluka(districtId){
+        const sel = document.getElementById('nativeTalukaSelect');
+        sel.innerHTML = '<option value="">Select…</option>';
+        allNativeTalukas.filter(t => t.districtId === districtId).forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = t.talukaId; opt.textContent = t.talukaName;
+            sel.appendChild(opt);
+        });
+    }
+
+    document.getElementById('nativeDistrictSelect').addEventListener('change', function(){
+        populateNativeTaluka(parseInt(this.value));
+    });
+
+    document.getElementById("cadreSelect").addEventListener("change", function () {
+
+    const cadreId = parseInt(this.value);
+    const officeSelect = document.getElementById("officeSelect");
+
+    officeSelect.innerHTML = '<option value="">Select...</option>';
+
+    let data = [];
+
+    if (cadreId === 1) {
+                data = empOffices;
+    }
+    else if (cadreId === 2) {
+                data = itiOffices;
+    }
+
+    data.forEach(function (o) {
+        const option = document.createElement("option");
+        option.value = o.id;
+        option.textContent = o.name;
+        officeSelect.appendChild(option);
+    });
+
+});
+</script>
+}

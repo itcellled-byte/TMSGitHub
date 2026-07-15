@@ -1,0 +1,31 @@
+@model TransferApplication
+@{ ViewData["Title"] = "Application Detail";
+
+ 
+    var offices = ViewBag.Offices as List<Office> ?? new();
+}  
+
+<div class="page-head">
+    <h1>Application APP-@Model.ApplicationId</h1>
+    <p>@(Model.Employee?.EmployeeName ?? "—") — @(Model.ApplicationTypes.Count == 0 ? "—" : string.Join(", ", Model.ApplicationTypes))</p>
+</div>
+
+<div class="form-card">
+    <div class="form-row"><label>Status</label>
+        <span class="stamp @(Model.Status == ApplicationStatus.Approved ? "eligible" : Model.Status == ApplicationStatus.Rejected ? "ineligible" : "dep")">@Model.Status</span>
+    </div>
+    <div class="form-row"><label>Reason</label><p>@Model.Reason</p></div>
+    <div class="form-row">
+        <label>Preferred Offices</label><p>
+            @(Model.PreferredOfficeIds.Count == 0
+                        ? "—"
+                        : string.Join(", ", Model.PreferredOfficeIds.Select(id => offices.FirstOrDefault(o => o.OfficeId == id)?.OfficeName ?? $"OFC-{id}")))
+        </p>
+    </div>
+    <div class="form-row"><label>Application Date</label><p class="mono-cell">@Model.ApplicationDate.ToString("yyyy-MM-dd")</p></div>
+
+    <div class="form-actions">
+        <a class="btn btn-ghost" asp-controller="TransferApplications" asp-action="Index">Back to list</a>
+        <a class="btn btn-primary" asp-controller="TransferApplications" asp-action="Edit" asp-route-id="@Model.ApplicationId">Edit</a>
+    </div>
+</div>

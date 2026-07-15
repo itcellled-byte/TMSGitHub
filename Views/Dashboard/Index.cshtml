@@ -1,0 +1,94 @@
+@model DashboardStatsDto
+@{ ViewData["Title"] = "Dashboard"; }
+
+<div class="page-head">
+    <h1>Dashboard</h1>
+    <p>Real-time posting &amp; vacancy status across the Department.</p>
+</div>
+
+<div class="cards-row">
+    <div class="stat-card">
+        <div class="label">Total Posts</div>
+        <div class="value">@Model.TotalPosts</div>
+        <div class="breakdown"><span>Class-1 <b>@Model.TotalClass1Posts</b></span><span>Class-2 <b>@Model.TotalClass2Posts</b></span></div>
+    </div>
+    <div class="stat-card sage">
+        <div class="label">Filled Posts</div>
+        <div class="value">@Model.FilledPosts</div>
+        <div class="breakdown"><span>Class-1 <b>@Model.FilledClass1</b></span><span>Class-2 <b>@Model.FilledClass2</b></span></div>
+    </div>
+    <div class="stat-card brick">
+        <div class="label">Vacant Posts</div>
+        <div class="value">@Model.VacantPosts</div>
+        <div class="breakdown"><span>Class-1 <b>@Model.VacantClass1</b></span><span>Class-2 <b>@Model.VacantClass2</b></span></div>
+    </div>
+    <div class="stat-card">
+        <div class="label">On Deputation</div>
+        <div class="value">@Model.DeputationCount</div>
+        <div class="breakdown"><span>Officers currently deputed</span></div>
+    </div>
+    <div class="stat-card">
+        <div class="label">On Loan Service</div>
+        <div class="value">@Model.LoanServiceCount</div>
+        <div class="breakdown"><span>Officers on loan service</span></div>
+    </div>
+</div>
+
+<div class="charts-grid">
+    <div class="chart-card"><h3>Filled vs Vacant</h3><canvas id="chartFillVacant"></canvas></div>
+    <div class="chart-card"><h3>Class-wise Posts</h3><canvas id="chartClass"></canvas></div>
+    <div class="chart-card wide"><h3>Designation-wise Posts</h3><canvas id="chartDesignation"></canvas></div>
+    <div class="chart-card"><h3>District-wise Vacancy</h3><canvas id="chartDistrict"></canvas></div>
+    <div class="chart-card"><h3>Office-type-wise Vacancy</h3><canvas id="chartOffice"></canvas></div>
+</div>
+
+@section Scripts {
+<script>
+    const navy = '#1E2D4F', ochre='#A87B2C', sage='#56724F', brick='#8C3A2E', line='#C9C2AC';
+    Chart.defaults.font.family = "'IBM Plex Sans', sans-serif";
+    Chart.defaults.font.size = 11;
+    Chart.defaults.color = '#6B675A';
+
+    new Chart(document.getElementById('chartFillVacant'), {
+        type:'doughnut',
+        data:{labels:['Filled','Vacant'], datasets:[{data:[@Model.FilledPosts,@Model.VacantPosts], backgroundColor:[sage, brick], borderWidth:0}]},
+        options:{plugins:{legend:{position:'bottom'}}, cutout:'62%'}
+    });
+
+    new Chart(document.getElementById('chartClass'), {
+        type:'doughnut',
+        data:{labels:['Class-1','Class-2'], datasets:[{data:[@Model.TotalClass1Posts,@Model.TotalClass2Posts], backgroundColor:[navy, ochre], borderWidth:0}]},
+        options:{plugins:{legend:{position:'bottom'}}, cutout:'62%'}
+    });
+
+    new Chart(document.getElementById('chartDesignation'), {
+        type:'bar',
+        data:{
+            labels: @Html.Raw(Json.Serialize(Model.DesignationWiseFilled.Keys.Union(Model.DesignationWiseVacant.Keys).Distinct())),
+            datasets:[
+                {label:'Filled', data:@Html.Raw(Json.Serialize(Model.DesignationWiseFilled.Keys.Union(Model.DesignationWiseVacant.Keys).Distinct().Select(k => Model.DesignationWiseFilled.GetValueOrDefault(k, 0)))), backgroundColor:sage},
+                {label:'Vacant', data:@Html.Raw(Json.Serialize(Model.DesignationWiseFilled.Keys.Union(Model.DesignationWiseVacant.Keys).Distinct().Select(k => Model.DesignationWiseVacant.GetValueOrDefault(k, 0)))), backgroundColor:brick}
+            ]
+        },
+        options:{plugins:{legend:{position:'bottom'}}, scales:{x:{grid:{display:false}}, y:{grid:{color:line}}}}
+    });
+
+    new Chart(document.getElementById('chartDistrict'), {
+        type:'bar',
+        data:{
+            labels: @Html.Raw(Json.Serialize(Model.DistrictWiseVacancy.Keys)),
+            datasets:[{label:'Vacant Posts', data:@Html.Raw(Json.Serialize(Model.DistrictWiseVacancy.Values)), backgroundColor:ochre}]
+        },
+        options:{indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{grid:{color:line}}, y:{grid:{display:false}}}}
+    });
+
+    new Chart(document.getElementById('chartOffice'), {
+        type:'bar',
+        data:{
+            labels: @Html.Raw(Json.Serialize(Model.OfficeTypeWiseVacancy.Keys)),
+            datasets:[{label:'Vacant Posts', data:@Html.Raw(Json.Serialize(Model.OfficeTypeWiseVacancy.Values)), backgroundColor:navy}]
+        },
+        options:{plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}}, y:{grid:{color:line}}}}
+    });
+</script>
+}

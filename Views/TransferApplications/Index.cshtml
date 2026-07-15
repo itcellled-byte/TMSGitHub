@@ -1,0 +1,51 @@
+@model List<TransferApplication>
+@{ ViewData["Title"] = "Transfer Applications"; }
+
+<div class="page-head">
+    <h1>Transfer Applications</h1>
+    <p>Employee-submitted transfer requests — track status from draft through approval.</p>
+</div>
+
+<div class="toolbar">
+    <div style="flex:1;"></div>
+    <a class="btn btn-primary" asp-controller="TransferApplications" asp-action="Create">+ New Application</a>
+</div>
+
+<div class="table-wrap">
+    @if (Model.Count == 0)
+    {
+        <div class="empty-state">
+            <div class="stamp-mark">⚑</div>
+            <h3>No transfer applications yet</h3>
+            <p>Applications submitted by employees will appear here for review.</p>
+        </div>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr><th>Application ID</th><th>Employee</th><th>Type</th><th>Applied On</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var a in Model)
+                {
+                    <tr>
+                        <td class="mono-cell">APP-@a.ApplicationId</td>
+                        <td>@(a.Employee?.EmployeeName ?? "—")</td>
+                        <td>@(a.ApplicationTypes.Count == 0 ? "—" : string.Join(", ", a.ApplicationTypes))</td>
+                        <td class="mono-cell">@a.ApplicationDate.ToString("yyyy-MM-dd")</td>
+                        <td>
+                            <span class="stamp @(a.Status == ApplicationStatus.Approved ? "eligible" : a.Status == ApplicationStatus.Rejected ? "ineligible" : "dep")">@a.Status</span>
+                        </td>
+                        <td class="row-actions">
+                            <a class="icon-btn" asp-controller="TransferApplications" asp-action="Details" asp-route-id="@a.ApplicationId">View</a>
+                            <a class="icon-btn" asp-controller="TransferApplications" asp-action="Edit" asp-route-id="@a.ApplicationId">Edit</a>
+                            <button class="icon-btn danger" data-confirm-url="@Url.Action("Delete", new { id = a.ApplicationId })"
+                                    data-confirm-title="Delete this application?" data-confirm-msg="This removes the application permanently.">Delete</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>

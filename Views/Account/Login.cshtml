@@ -1,0 +1,51 @@
+@{
+    Layout = null;
+    ViewData["Title"] = "Sign In";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign In — Transfer Management System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <style>
+        body{display:flex;align-items:center;justify-content:center;min-height:100vh;}
+        .login-card{background:var(--paper-card);border:1px solid var(--rule);border-radius:8px;padding:32px 30px;width:380px;max-width:92vw;}
+        .login-card .mark{width:44px;height:44px;border-radius:50%;background:var(--ochre);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-weight:700;color:var(--navy);font-size:19px;margin:0 auto 14px auto;}
+        .login-card h1{font-family:var(--serif);font-size:19px;text-align:center;color:var(--navy);margin:0 0 4px 0;}
+        .login-card p.dept{text-align:center;color:var(--ink-soft);font-size:11.5px;margin:0 0 22px 0;}
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <div class="mark">TMS</div>
+        <h1>Transfer Management System</h1>
+        <p class="dept">Gujarat Labour, Skill Development &amp; Employment Department</p>
+
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="alert-error" asp-validation-summary="All"></div>
+        }
+
+        <form method="post" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]">
+            @Html.AntiForgeryToken()
+            <div class="form-row">
+                <label>Email</label>
+                <input type="email" name="email" required autofocus />
+            </div>
+            <div class="form-row">
+                <label>Password</label>
+                <input type="password" name="password" required />
+            </div>
+            <div class="checkbox-row">
+                <input type="checkbox" name="rememberMe" id="rememberMe" />
+                <label for="rememberMe" style="text-transform:none;font-weight:400;">Keep me signed in</label>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;padding:10px;">Sign In</button>
+        </form>
+    </div>
+</body>
+</html>

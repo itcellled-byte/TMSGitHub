@@ -1,0 +1,153 @@
+@model PostFormDto
+@{
+    ViewData["Title"] = "Edit Post";
+    var districts = ViewBag.Districts as List<District> ?? new();
+    var talukas = ViewBag.Talukas as List<Taluka> ?? new();
+    var cities = ViewBag.Cities as List<City> ?? new();
+    var offices = ViewBag.Offices as List<Office> ?? new();
+    var employees = ViewBag.Employees as List<Employee> ?? new();
+}
+
+<div class="page-head">
+    <h1>Edit Post</h1>
+    <p>PST-@Model.PostId</p>
+</div>
+
+<div class="form-card">
+    <form asp-controller="Posts" asp-action="Edit" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="PostId" />
+        <div asp-validation-summary="ModelOnly" class="alert-error"></div>
+
+        <div class="form-row">
+            <label asp-for="Designation">Designation</label>
+            <input asp-for="Designation" />
+            <span asp-validation-for="Designation" class="field-validation-error"></span>
+        </div>
+
+        <div class="form-two">
+            <div class="form-row">
+                <label asp-for="ClassType">Class Type</label>
+                <select asp-for="ClassType" asp-items="Html.GetEnumSelectList<ClassType>()"></select>
+            </div>
+            <div class="form-row">
+                <label asp-for="PostType">Post Type</label>
+                <select asp-for="PostType" asp-items="Html.GetEnumSelectList<PostType>()"></select>
+            </div>
+        </div>
+
+        <div class="form-two">
+            <div class="form-row">
+                <label asp-for="DistrictId">District</label>
+                <select asp-for="DistrictId" id="districtSelect">
+                    @foreach (var d in districts) { <option value="@d.DistrictId">@d.DistrictName</option> }
+                </select>
+            </div>
+            <div class="form-row">
+                <label asp-for="TalukaId">Taluka</label>
+                <select asp-for="TalukaId" id="talukaSelect"></select>
+            </div>
+        </div>
+
+        <div class="form-two">
+            <div class="form-row">
+                <label asp-for="CityId">City</label>
+                <select asp-for="CityId" id="citySelect"></select>
+            </div>
+            <div class="form-row">
+                <label asp-for="OfficeId">Office</label>
+                <select asp-for="OfficeId" id="officeSelect"></select>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <label asp-for="CurrentStatus">Status</label>
+            <select asp-for="CurrentStatus" id="statusSelect" asp-items="Html.GetEnumSelectList<PostStatus>()"></select>
+        </div>
+
+        <div class="form-two" id="occupancyRow">
+            <div class="form-row">
+                <label asp-for="OccupiedByEmployeeId">Occupied By</label>
+                <select asp-for="OccupiedByEmployeeId">
+                    <option value="">Select employee…</option>
+                    @foreach (var e in employees) { <option value="@e.EmployeeId">@e.EmployeeName (EMP-@e.EmployeeId)</option> }
+                </select>
+                <span asp-validation-for="OccupiedByEmployeeId" class="field-validation-error"></span>
+            </div>
+            <div class="form-row">
+                <label asp-for="OccupiedSince">Occupied Since</label>
+                <input asp-for="OccupiedSince" type="date" />
+            </div>
+        </div>
+
+        <div class="form-two">
+            <div class="form-row">
+                <label asp-for="SanctionedSeats">Sanctioned Seats</label>
+                <input asp-for="SanctionedSeats" type="number" min="0" />
+                <span asp-validation-for="SanctionedSeats" class="field-validation-error"></span>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <label asp-for="Projects">Projects</label>
+            <textarea asp-for="Projects" rows="3" placeholder="Projects associated with this post"></textarea>
+            <span asp-validation-for="Projects" class="field-validation-error"></span>
+        </div>
+
+        <div class="checkbox-row"><input asp-for="IsDDO" /> <label asp-for="IsDDO" style="text-transform:none;font-weight:400;">DDO</label></div>
+        <div class="checkbox-row"><input asp-for="IsMahilaITI" /> <label asp-for="IsMahilaITI" style="text-transform:none;font-weight:400;">Mahila ITI</label></div>
+        <div class="checkbox-row"><input asp-for="IsNodalITI" /> <label asp-for="IsNodalITI" style="text-transform:none;font-weight:400;">Nodal ITI</label></div>
+        <div class="checkbox-row"><input asp-for="IsPhITI" /> <label asp-for="IsPhITI" style="text-transform:none;font-weight:400;">Ph ITI</label></div>
+        <div class="checkbox-row"><input asp-for="IsDeputation" /> <label asp-for="IsDeputation" style="text-transform:none;font-weight:400;">Currently on Deputation</label></div>
+        <div class="checkbox-row"><input asp-for="IsLoanService" /> <label asp-for="IsLoanService" style="text-transform:none;font-weight:400;">Currently on Loan Service</label></div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save changes</button>
+            <a class="btn btn-ghost" asp-controller="Posts" asp-action="Index">Cancel</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+    const allTalukas = @Html.Raw(Json.Serialize(talukas.Select(t => new { t.TalukaId, t.TalukaName, t.DistrictId })));
+    const allCities = @Html.Raw(Json.Serialize(cities.Select(c => new { c.CityId, c.CityName, c.TalukaId })));
+    const allOffices = @Html.Raw(Json.Serialize(offices.Select(o => new { o.OfficeId, o.OfficeName, o.DistrictId })));
+
+    const currentTalukaId = @Model.TalukaId, currentCityId = @Model.CityId, currentOfficeId = @Model.OfficeId, currentDistrictId = @Model.DistrictId;
+
+    function populateSelect(selectEl, items, valueKey, textKey, selectedId){
+        selectEl.innerHTML = '';
+        items.forEach(i => {
+            const opt = document.createElement('option');
+            opt.value = i[valueKey]; opt.textContent = i[textKey];
+            if (i[valueKey] === selectedId) opt.selected = true;
+            selectEl.appendChild(opt);
+        });
+    }
+
+    function refreshChain(selectedDistrictId, selectedTalukaId, selectedCityId, selectedOfficeId){
+        populateSelect(document.getElementById('talukaSelect'), allTalukas.filter(t=>t.districtId===selectedDistrictId), 'talukaId','talukaName', selectedTalukaId);
+        populateSelect(document.getElementById('citySelect'), allCities.filter(c=>c.talukaId===selectedTalukaId), 'cityId','cityName', selectedCityId);
+        populateSelect(document.getElementById('officeSelect'), allOffices.filter(o=>o.districtId===selectedDistrictId), 'officeId','officeName', selectedOfficeId);
+    }
+
+    // Initial population to reflect the post's current values
+    refreshChain(currentDistrictId, currentTalukaId, currentCityId, currentOfficeId);
+    document.getElementById('districtSelect').value = currentDistrictId;
+
+    document.getElementById('districtSelect').addEventListener('change', function(){
+        refreshChain(parseInt(this.value), null, null, null);
+    });
+    document.getElementById('talukaSelect').addEventListener('change', function(){
+        populateSelect(document.getElementById('citySelect'), allCities.filter(c=>c.talukaId===parseInt(this.value)), 'cityId','cityName', null);
+    });
+
+    function toggleOccupancyRow(){
+        document.getElementById('occupancyRow').style.display =
+            document.getElementById('statusSelect').value === '2' ? 'grid' : 'none';
+    }
+    document.getElementById('statusSelect').addEventListener('change', toggleOccupancyRow);
+    toggleOccupancyRow();
+</script>
+}

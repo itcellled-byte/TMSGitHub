@@ -1,0 +1,132 @@
+@model EmployeeFormDto
+@{
+    ViewData["Title"] = "Edit Employee";
+    var districts = ViewBag.Districts as List<District> ?? new();
+    var talukas = ViewBag.Talukas as List<Taluka> ?? new();
+    var cadres = ViewBag.Cadres as List<Cadre> ?? new();
+}
+
+<div class="page-head">
+    <h1>Edit Employee</h1>
+    <p>EMP-@Model.EmployeeId</p>
+</div>
+
+<div class="form-card">
+    <form asp-controller="Resources" asp-action="Edit" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="EmployeeId" />
+        <div asp-validation-summary="ModelOnly" class="alert-error"></div>
+
+        <div class="form-row">
+            <label asp-for="EmployeeName">Employee Name</label>
+            <input asp-for="EmployeeName" />
+            <span asp-validation-for="EmployeeName" class="field-validation-error"></span>
+        </div>
+
+        <div class="form-two">
+            <div class="form-row">
+                <label asp-for="Gender">Gender</label>
+                <select asp-for="Gender"><option>Male</option><option>Female</option><option>Other</option></select>
+            </div>
+            <div class="form-row">
+                <label asp-for="ClassType">Class Type</label>
+                <select asp-for="ClassType" asp-items="Html.GetEnumSelectList<ClassType>()"></select>
+            </div>
+        </div>
+
+        <div class="form-row">
+            <label asp-for="CadreId">Cadre</label>
+            <select asp-for="CadreId">
+                @foreach (var c in cadres) { <option value="@c.CadreId">@c.CadreName</option> }
+            </select>
+            <span asp-validation-for="CadreId" class="field-validation-error"></span>
+        </div>
+
+        <div class="form-row">
+            <label asp-for="Designation">Designation</label>
+            <input asp-for="Designation" />
+            <span asp-validation-for="Designation" class="field-validation-error"></span>
+        </div>
+
+        <div class="form-two">
+            <div class="form-row">
+                <label asp-for="DistrictId">District</label>
+                <select asp-for="DistrictId">
+                    @foreach (var d in districts) { <option value="@d.DistrictId">@d.DistrictName</option> }
+                </select>
+            </div>
+            <div class="form-row">
+                <label asp-for="NativeDistrictId">Native District</label>
+                <select asp-for="NativeDistrictId" id="nativeDistrictSelect">
+                    <option value="">Select…</option>
+                    @foreach (var d in districts) { <option value="@d.DistrictId">@d.DistrictName</option> }
+                </select>
+                <span asp-validation-for="NativeDistrictId" class="field-validation-error"></span>
+            </div>
+        </div>
+
+        <div class="form-two">
+            <div class="form-row">
+                <label asp-for="NativeTalukaId">Native Taluka</label>
+                <select asp-for="NativeTalukaId" id="nativeTalukaSelect"></select>
+                <span asp-validation-for="NativeTalukaId" class="field-validation-error"></span>
+            </div>
+        </div>
+
+        <div class="form-two">
+            <div class="form-row">
+                <label asp-for="DateOfBirth">Date of Birth</label>
+                <input asp-for="DateOfBirth" type="date" />
+            </div>
+            <div class="form-row">
+                <label asp-for="DateOfAppointmentAtPresentPost">Date of Appointment (present post)</label>
+                <input asp-for="DateOfAppointmentAtPresentPost" type="date" />
+            </div>
+        </div>
+
+        <div class="form-two">
+            <div class="form-row">
+                <label asp-for="MobileNumber">Mobile Number</label>
+                <input asp-for="MobileNumber" />
+            </div>
+            <div class="form-row">
+                <label asp-for="EmailAddress">Email Address</label>
+                <input asp-for="EmailAddress" type="email" />
+            </div>
+        </div>
+
+        <div class="form-row">
+            <label asp-for="EmploymentStatus">Employment Status</label>
+            <select asp-for="EmploymentStatus" asp-items="Html.GetEnumSelectList<EmploymentStatus>()"></select>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save changes</button>
+            <a class="btn btn-ghost" asp-controller="Resources" asp-action="Index">Cancel</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+    const allNativeTalukas = @Html.Raw(Json.Serialize(talukas.Select(t => new { t.TalukaId, t.TalukaName, t.DistrictId })));
+    const currentNativeTalukaId = @(Model.NativeTalukaId?.ToString() ?? "null");
+
+    function populateNativeTaluka(districtId, selectedTalukaId){
+        const sel = document.getElementById('nativeTalukaSelect');
+        sel.innerHTML = '<option value="">Select…</option>';
+        allNativeTalukas.filter(t => t.districtId === districtId).forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = t.talukaId; opt.textContent = t.talukaName;
+            if (t.talukaId === selectedTalukaId) opt.selected = true;
+            sel.appendChild(opt);
+        });
+    }
+
+    document.getElementById('nativeDistrictSelect').addEventListener('change', function(){
+        populateNativeTaluka(parseInt(this.value), null);
+    });
+
+    populateNativeTaluka(parseInt(document.getElementById('nativeDistrictSelect').value) || 0, currentNativeTalukaId);
+</script>
+}
